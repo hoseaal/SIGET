@@ -11,8 +11,8 @@ export const obtenerUsuarios = async (req, res) => {
 export const registrarConEmpleado = async (req, res) => {
   try {
     const { username, password, nombres, apellidos, rol_id, modulo_id, empleado_id, cedula } = req.body
-    if (!username || !password || !rol_id || !empleado_id) {
-      return res.status(400).json({ error: 'Faltan datos obligatorios para el registro' })
+    if (!username || !password || !rol_id || !nombres || !apellidos) {
+      return res.status(400).json({ error: 'Faltan datos obligatorios para el registro (username, password, nombres, apellidos, rol_id)' })
     }
     const nuevoUsuario = await UserService.crearConEmpleado({
       username,
@@ -21,8 +21,8 @@ export const registrarConEmpleado = async (req, res) => {
       ape: apellidos,
       rol_id,
       modulo_id,
-      empleado_id,
-      ced: cedula
+      empleado_id: empleado_id || null,
+      ced: cedula || null
     })
     res.status(201).json({ success: true, message: 'Usuario registrado exitosamente', usuario: nuevoUsuario })
   } catch (error) {
