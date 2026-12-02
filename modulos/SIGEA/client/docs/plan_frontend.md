@@ -7,8 +7,9 @@ Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
 - **API:** `modulos/SIGEA/server` (Express + Prisma + MySQL)
 - **Alcance:** MVP con los módulos Usuarios, Entes, Expedientes (auditorías), Solicitudes y
   Ratificación, y Cédulas, con control de acceso por roles a través del token JWT.
-- **Estado (2026-11-18):** Fase 0 completada y verificada; Fases 1–6 implementadas; Fase 7 parcial;
-  Fase 8 pendiente de QA por rol y documentación de despliegue. Ver §15.
+- **Estado (2026-12-02):** Fase 0 completada y verificada; Fases 1–6 implementadas; Fase 7 parcial;
+  Fase 8 pendiente de QA por rol y documentación de despliegue. Se completó la alineación visual con
+  el cliente RRHH (login, layout, panel, notificaciones y cambio de contraseña). Ver §15.
 
 ---
 
@@ -65,6 +66,8 @@ El backend SIGEA usa **Bearer token** (no cookies), a diferencia de RRHH/Bienes/
 - `helpFetch` añade `Authorization: Bearer <token>` en cada petición.
 - Ante `401`, se limpia la sesión y se redirige a `/login` mostrando "La sesión ha vencido".
 - Al arrancar, `AuthContext` llama a `GET /api/auth/me` para restaurar el usuario.
+- `PUT /api/auth/password` permite a cualquier usuario autenticado cambiar su propia contraseña
+  validando primero la contraseña actual.
 
 ### 4.2 Namespace de la API
 
@@ -81,6 +84,7 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 |---|---|---|
 | POST | `/api/auth/login` | Login |
 | GET | `/api/auth/me` | Restaurar sesión |
+| PUT | `/api/auth/password` | Cambio de contraseña del propio usuario |
 | GET/POST/PUT/DELETE | `/api/entes` | Módulo Entes |
 | GET/POST/PUT/DELETE | `/api/auditorias` | Módulo Expedientes |
 | GET/POST | `/api/solicitudes` | Módulo Solicitudes |
@@ -142,7 +146,7 @@ modulos/SIGEA/client/
 ├── public/assets/                 # Sneat: css, vendor, fonts, img
 └── src/
     ├── main.jsx                   # BrowserRouter basename="/SIGEA/"
-    ├── App.jsx                    # AuthProvider + routes + ToastContainer
+    ├── App.jsx                    # AuthProvider + NotificationProvider + routes
     ├── index.css                  # ajustes sobre Sneat
     ├── api/
     │   ├── auth.js
@@ -152,12 +156,20 @@ modulos/SIGEA/client/
     │   ├── types.js
     │   ├── solicitudes.js
     │   └── cedulas.js
-    ├── context/AuthContext.jsx
+    ├── context/
+    │   ├── AuthContext.jsx
+    │   └── NotificationContext.jsx
+    ├── hooks/useResource.js       # carga/refresco genérico de páginas
     ├── router/
     │   ├── AppRoutes.jsx
     │   └── ProtectedRoute.jsx
-    ├── layouts/DashboardLayout.jsx
+    ├── layouts/
+    │   ├── DashboardLayout.jsx
+    │   ├── Sidebar.jsx
+    │   ├── Navbar.jsx
+    │   └── Footer.jsx
     ├── components/
+    │   ├── ChangePasswordModal.jsx
     │   ├── DataTable.jsx
     │   ├── StatusBadge.jsx
     │   ├── ConfirmModal.jsx
@@ -168,9 +180,12 @@ modulos/SIGEA/client/
     ├── utils/
     │   ├── helpFetch.js
     │   ├── permissions.js
-    │   └── format.js
+    │   ├── format.js
+    │   └── greeting.js
     └── pages/
+        ├── authentication/AuthWrapper.jsx
         ├── authentication/LoginPage.jsx
+        ├── authentication/page-auth.css
         ├── authentication/ForbiddenPage.jsx
         ├── dashboard/DashboardPage.jsx
         ├── usuarios/UsuariosPage.jsx
@@ -181,25 +196,34 @@ modulos/SIGEA/client/
         └── cedulas/CedulasPage.jsx
 ```
 
-**Diferencia con el diseño inicial:** no existen `hooks/useResource.js`, `RoleGate.jsx` ni archivos
-`*Modal.jsx` por página. Los formularios se resuelven con `FormModal` embebido en cada página y los
-permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el cliente crece,
-`useResource` y `RoleGate` siguen siendo buenas extracciones.
+**Diferencia con el diseño inicial:** los formularios se resuelven con `FormModal` embebido en cada
+página y los permisos con `can(...)` de `AuthContext`. Las páginas de listado y el detalle de
+expediente comparten `useResource` para carga, refresco y manejo de errores. El layout se separó en
+`Sidebar`, `Navbar` y `Footer` para replicar el cliente RRHH sin importar sus scripts globales
+legados (`jquery`, `menu.js`, `helpers.js`, `main.js`). `react-toastify` se mantiene global para
+todas las notificaciones de SIGEA.
 
 ## 7. Diseño funcional por módulo
 
 ### 7.1 Sesión y layout
 
-- Login con cédula y contraseña; errores del backend en toast.
+- Login con cédula y contraseña usando `AuthWrapper` y `page-auth.css` copiados del cliente RRHH;
+  errores del backend se muestran en `Alert` dentro del formulario.
 - Menú lateral filtrado por rol: Inicio, Usuarios, Entes, Expedientes, Solicitudes, Cédulas.
-- Cabecera con nombre, rol y cierre de sesión.
+- Navbar con saludo, campana de notificaciones, avatar, menú de usuario, cambio de contraseña y
+  cierre de sesión; en móvil el menú lateral se controla desde React.
+- Las notificaciones se calculan cada 60 s desde `GET /api/solicitudes`, se pausan con la pestaña
+  oculta y se refrescan al crear, responder o ratificar una solicitud.
+- Cualquier usuario autenticado puede cambiar su propia contraseña desde el menú de usuario;
+  el endpoint valida la contraseña actual (`PUT /api/auth/password`).
 - Rutas protegidas por `allowedRoles`; acceso directo no permitido → página 403.
 
 ### 7.2 Usuarios
 
 - Tabla: nombre, cédula, rol, fecha de creación, auditorías asignadas.
 - Alta/edición en modal: nombre, cédula, rol, contraseña (solo alta).
-- Cambio de contraseña en modal aparte.
+- Cambio de contraseña de otro usuario en modal aparte (`PUT /api/users/:id/password`, permiso
+  `users:update`); el cambio de la propia contraseña está disponible para todos en la navbar.
 - Eliminar con confirmación; si tiene auditorías asignadas se muestra el 409 del backend.
 
 ### 7.3 Entes
@@ -238,8 +262,9 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 
 ### 7.7 Dashboard
 
-- KPIs: entes, expedientes por estado, solicitudes pendientes/vencidas, cédulas.
-- Últimos expedientes y solicitudes con vencimiento próximo.
+- Banner de bienvenida con degradado y 5 tarjetas KPI con iconos `bg-label-*`: entes, expedientes
+  en curso, solicitudes pendientes, solicitudes vencidas y cédulas.
+- Tabla de próximos vencimientos y listados recientes con el mismo estilo Sneat del resto.
 - Los cálculos se hacen en cliente a partir de los listados del MVP.
 
 ## 8. Flujos clave
@@ -262,7 +287,14 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 2. Responder → `PUT /api/solicitudes/detalles/:id/responder`.
 3. Ratificar → `POST /api/solicitudes/detalles/:id/ratificar`; si la respuesta es 200 con
    `detalle.status = DERIVADA`, informar que ya no se crean más ratificaciones.
-4. Refrescar la solicitud en la lista sin recargar la página.
+4. Refrescar la solicitud en la lista sin recargar la página, la campana y el detalle.
+
+### 8.4 Cambio de contraseña propia
+
+1. En la navbar, abrir el menú de usuario y elegir "Cambiar contraseña".
+2. Completar contraseña actual, nueva y confirmación (mínimo 10 caracteres).
+3. `PUT /api/auth/password` valida la actual con `bcrypt.compare`; si no coincide responde 400.
+4. Al guardar, mostrar toast de éxito y cerrar el modal sin cerrar la sesión.
 
 ## 9. Fases, entregables y estimación
 
@@ -275,8 +307,8 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 | 4 | Expedientes: listado, filtros, alta, detalle y equipo | 3 | Completada |
 | 5 | Solicitudes y ratificación | 3 | Completada (historial detallado pendiente) |
 | 6 | Cédulas | 1 | Completada |
-| 7 | Dashboard y pulido (vacío/error/carga, responsive) | 2 | Parcial |
-| 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial |
+| 7 | Dashboard, alineación visual con RRHH, notificaciones y contraseña propia | 2 | Completada (responsive pendiente de revisión manual) |
+| 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial (lint/build en verde) |
 | **Total** | | **~18–19 días** | |
 
 ### Checklist por fase
@@ -292,7 +324,7 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 - [x] Guards aplicados a rutas de escritura existentes.
 - [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
 - [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
-- [x] `npm test` del backend en verde (38/38).
+- [x] `npm test` del backend en verde (39/39), incluyendo el schema de cambio de contraseña propia.
 
 **Fase 1 — Scaffold** ✅
 
@@ -311,7 +343,11 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 
 **Fase 7 — Dashboard y pulido**
 
-- [x] KPIs y listas recientes (parcial: falta el conteo de vencidas y próximos vencimientos).
+- [x] KPIs, conteo de vencidas, próximos vencimientos y listas recientes.
+- [x] Layout alineado con RRHH: `AuthWrapper`, `Sidebar`, `Navbar`, `Footer`, avatar y campana.
+- [x] Campana de notificaciones con polling de 60 s y refresco tras acciones.
+- [x] Cambio de contraseña propia para todos los roles (`PUT /api/auth/password`).
+- [x] `useResource` compartido por páginas de listado y detalle de expediente.
 - [ ] Responsive en menú y tablas (pendiente de revisión manual formal).
 - [x] Mensajes de sesión expirada y errores de red.
 
@@ -330,8 +366,9 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 4. Errores `{ error }` del backend visibles en toast sin romper el formulario.
 5. Flujo completo: ente → expediente → solicitud → respuesta → ratificación 1/2 → derivación.
 6. Eliminaciones con dependencias muestran el mensaje 409 correspondiente.
-7. `npm run lint`, `npm run build` y el smoke de integración en verde.
-8. Documentación del plan y del backend actualizada.
+7. Campana de notificaciones y cambio de contraseña propia disponibles para todos los roles.
+8. `npm run lint`, `npm run build` y el smoke de integración en verde.
+9. Documentación del plan y del backend actualizada.
 
 ## 11. Pruebas manuales por rol
 
@@ -347,6 +384,9 @@ permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el 
 | Ratificar solicitud | AUXILIAR | Botón oculto / 403 |
 | Crear cédula | AUDITOR | Permitido |
 | Eliminar cédula | ANALISTA | Botón oculto / 403 |
+| Cambiar contraseña propia | Cualquier rol autenticado | Modal valida la actual y muestra toast de éxito |
+| Abrir campana de notificaciones | Cualquier rol autenticado | Muestra pendientes/vencidas y navega al expediente |
+| Usar menú lateral en móvil | Cualquier rol autenticado | Sidebar controlado por React con overlay y cierre al navegar |
 
 ## 12. Riesgos y mitigaciones
 
@@ -393,10 +433,13 @@ npm run startsigea     # cliente SIGEA
 
 ## 15. Estado de implementación y brechas
 
-### 15.1 Verificado (2026-11-18)
+### 15.1 Verificado (2026-12-02)
 
-- Backend: `npm test` 38/38 y smoke de integración 62/62 contra MySQL real.
-- Cliente: `npm run lint` sin errores y `npm run build` correcto.
+- Backend: `npm test` 39/39 (incluye `changeOwnPasswordSchema`) y smoke de integración 62/62
+  contra MySQL real.
+- Cliente: `npm run lint` sin errores y `npm run build` correcto (386 módulos).
+- Alineación visual con RRHH completada: `AuthWrapper`, `page-auth.css`, `Sidebar`, `Navbar`,
+  `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
 - Integración real mediante Vite (5175) y proxy: login DIRECTOR, listados, CRUD de cédulas y
   alta/baja de equipo.
 - Datos y procesos de prueba limpiados tras la verificación.
@@ -407,9 +450,12 @@ npm run startsigea     # cliente SIGEA
 |---|---|---|
 | Formularios | Archivos `*Modal.jsx` por página | `FormModal` embebido en cada página |
 | Permisos en UI | `RoleGate` | `can(...)` de `AuthContext` |
-| Carga de datos | `hooks/useResource.js` | `useEffect` + función `load` por página |
+| Carga de datos | `hooks/useResource.js` | `useResource` compartido en listados y detalle |
+| Notificaciones | Campana con datos | `NotificationContext` con polling de 60 s sobre solicitudes |
+| Contraseña propia | No prevista | Modal en navbar + `PUT /api/auth/password` |
 | Solicitudes | Listado agrupado por expediente | Lista plana con búsqueda y filtro `?auditId=` |
 | Detalle de expediente | Edición de relaciones | Solo estado y fechas; equipo en pestaña propia |
+| Estilos | Propios del scaffold | Clases Sneat y `page-auth.css` de RRHH; sin scripts legados |
 | ESLint | 9 | 8.57.1 |
 
 ### 15.3 Brechas pendientes
@@ -417,12 +463,11 @@ npm run startsigea     # cliente SIGEA
 | # | Brecha | Impacto | Acción propuesta |
 |---|---|---|---|
 | 1 | No hay página 404 dedicada | Bajo | Ruta `*` dentro del layout con página "No encontrado" y enlace a Inicio |
-| 2 | Dashboard sin KPI de vencidas ni próximos vencimientos | Medio | Calcular `dueDate < hoy` con estado `EN_ESPERA` y listar los 5 próximos |
-| 3 | Solicitudes sin agrupación por expediente ni historial detallado de ratificaciones | Medio | Agrupar por expediente o fila expandible; mostrar número, fecha y autor de cada ratificación |
-| 4 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
-| 5 | Sin documentación de despliegue del cliente | Alto | Añadir Nginx (`/SIGEA/` y `/api/sigea/`), build y PM2 al README/arquitectura |
-| 6 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11 con un usuario de cada rol |
-| 7 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
+| 2 | Solicitudes sin agrupación por expediente ni historial detallado de ratificaciones | Medio | Agrupar por expediente o fila expandible; mostrar número, fecha y autor de cada ratificación |
+| 3 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
+| 4 | Sin documentación de despliegue del cliente | Alto | Añadir Nginx (`/SIGEA/` y `/api/sigea/`), build y PM2 al README/arquitectura |
+| 5 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11, incluyendo cambio de contraseña propia |
+| 6 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
 
 ### 15.4 Nota operativa
 

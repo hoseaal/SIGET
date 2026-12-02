@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Col, Form, Modal, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
@@ -7,7 +7,9 @@ import DataTable from '../../components/DataTable.jsx'
 import FormModal from '../../components/FormModal.jsx'
 import Loading from '../../components/Loading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
+import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
+import { useNotifications } from '../../context/NotificationContext.jsx'
 import { answerDetail, createSolicitud, listSolicitudes, ratifyDetail } from '../../api/solicitudes.js'
 import { listAuditorias } from '../../api/auditorias.js'
 import { formatDate, formatDateTime } from '../../utils/format.js'
@@ -16,11 +18,22 @@ const EMPTY_FORM = { auditId: '', businessDays: 7, detalles: [''] }
 
 export default function SolicitudesPage () {
   const { can } = useAuth()
+  const { refresh: refreshNotifications } = useNotifications()
   const [searchParams, setSearchParams] = useSearchParams()
   const auditFilter = searchParams.get('auditId') || ''
-  const [rows, setRows] = useState([])
-  const [auditorias, setAuditorias] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { data, loading, reload } = useResource(
+    () => Promise.all([
+      listSolicitudes(auditFilter ? { auditId: auditFilter } : {}),
+      listAuditorias(),
+    ]).then(([solicitudRows, auditoriaRows]) => ({
+      solicitudes: solicitudRows,
+      auditorias: auditoriaRows,
+    })),
+    [auditFilter],
+    { onError: (error) => toast.error(error.message || 'No se pudieron cargar las solicitudes') },
+  )
+  const rows = data?.solicitudes || []
+  const auditorias = data?.auditorias || []
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
@@ -28,35 +41,10 @@ export default function SolicitudesPage () {
   const [answerTarget, setAnswerTarget] = useState(null)
   const [responseText, setResponseText] = useState('')
 
-  const load = useCallback(async () => {
-    const [solicitudRows, auditoriaRows] = await Promise.all([
-      listSolicitudes(auditFilter ? { auditId: auditFilter } : {}),
-      listAuditorias(),
-    ])
-    setRows(solicitudRows)
-    setAuditorias(auditoriaRows)
-    return solicitudRows
-  }, [auditFilter])
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-
-    load()
-      .catch((error) => toast.error(error.message || 'No se pudieron cargar las solicitudes'))
-      .finally(() => { if (active) setLoading(false) })
-
-    return () => { active = false }
-  }, [load])
-
   const refresh = async (selectedId) => {
-    try {
-      const solicitudRows = await load()
-      if (selectedId) {
-        setSelected(solicitudRows.find((item) => item.id === selectedId) || null)
-      }
-    } catch (error) {
-      toast.error(error.message || 'No se pudieron actualizar las solicitudes')
+    const result = await reload()
+    if (selectedId && result) {
+      setSelected(result.solicitudes.find((item) => item.id === selectedId) || null)
     }
   }
 
@@ -112,6 +100,7 @@ export default function SolicitudesPage () {
       toast.success('Solicitud creada correctamente')
       setShowCreate(false)
       await refresh()
+      refreshNotifications()
     } catch (error) {
       toast.error(error.message || 'No se pudo crear la solicitud')
     } finally {
@@ -135,6 +124,7 @@ export default function SolicitudesPage () {
       setAnswerTarget(null)
       setResponseText('')
       await refresh(solicitudId)
+      refreshNotifications()
     } catch (error) {
       toast.error(error.message || 'No se pudo registrar la respuesta')
     } finally {
@@ -153,6 +143,7 @@ export default function SolicitudesPage () {
         toast.success(data?.message || 'Ratificación registrada')
       }
       await refresh(solicitudId)
+      refreshNotifications()
     } catch (error) {
       toast.error(error.message || 'No se pudo ratificar el detalle')
     } finally {

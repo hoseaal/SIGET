@@ -35,14 +35,14 @@ export const STATUS_LABELS = {
 }
 
 export const STATUS_CLASSES = {
-  EN_ESPERA: 'badge-soft-gold',
-  RESPONDIDA: 'badge-soft-blue',
-  VENCIDA: 'badge-soft-red',
-  RATIFICADA: 'badge-soft-green',
-  DERIVADA: 'badge-soft-gray',
-  EN_CURSO: 'badge-soft-blue',
-  CERRADA: 'badge-soft-green',
-  SUSPENDIDA: 'badge-soft-red',
+  EN_ESPERA: 'bg-label-warning',
+  RESPONDIDA: 'bg-label-info',
+  VENCIDA: 'bg-label-danger',
+  RATIFICADA: 'bg-label-success',
+  DERIVADA: 'bg-label-secondary',
+  EN_CURSO: 'bg-label-primary',
+  CERRADA: 'bg-label-success',
+  SUSPENDIDA: 'bg-label-danger',
 }
 
 export const AUDITORIA_ROL_LABELS = {
@@ -57,7 +57,7 @@ export function statusLabel (status) {
 }
 
 export function statusClass (status) {
-  return STATUS_CLASSES[status] || 'badge-soft-gray'
+  return STATUS_CLASSES[status] || 'bg-label-secondary'
 }
 
 export function auditRoleLabel (role) {

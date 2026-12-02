@@ -21,3 +21,13 @@ export const updateUserSchema = z.object({
 export const changePasswordSchema = z.object({
   password: passwordSchema,
 }).strict();
+
+export const changeOwnPasswordSchema = z.object({
+  currentPassword: z.string()
+    .min(1, 'La contraseña actual es obligatoria.')
+    .refine(
+      (password) => Buffer.byteLength(password, 'utf8') <= 72,
+      'La contraseña actual no puede superar 72 bytes.',
+    ),
+  password: passwordSchema,
+}).strict();

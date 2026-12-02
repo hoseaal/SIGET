@@ -7,3 +7,7 @@ export function login (ci, password) {
 export function currentUser () {
   return api.get('/auth/me')
 }
+
+export function changeOwnPassword (currentPassword, password) {
+  return api.put('/auth/password', { currentPassword, password })
+}

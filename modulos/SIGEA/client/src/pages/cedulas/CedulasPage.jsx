@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, Col, Form, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
@@ -7,6 +7,7 @@ import DataTable from '../../components/DataTable.jsx'
 import FormModal from '../../components/FormModal.jsx'
 import ConfirmModal from '../../components/ConfirmModal.jsx'
 import Loading from '../../components/Loading.jsx'
+import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { createCedula, deleteCedula, listCedulas, updateCedula } from '../../api/cedulas.js'
 import { listAuditorias } from '../../api/auditorias.js'
@@ -18,42 +19,23 @@ export default function CedulasPage () {
   const { can } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const auditFilter = searchParams.get('auditId') || ''
-  const [rows, setRows] = useState([])
-  const [auditorias, setAuditorias] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { data, loading, reload } = useResource(
+    () => Promise.all([
+      listCedulas(auditFilter ? { auditId: auditFilter } : {}),
+      listAuditorias(),
+    ]).then(([cedulaRows, auditoriaRows]) => ({ cedulas: cedulaRows, auditorias: auditoriaRows })),
+    [auditFilter],
+    { onError: (error) => toast.error(error.message || 'No se pudieron cargar las cédulas') },
+  )
+  const rows = data?.cedulas || []
+  const auditorias = data?.auditorias || []
   const [mode, setMode] = useState(null)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
-  const load = useCallback(async () => {
-    const [cedulaRows, auditoriaRows] = await Promise.all([
-      listCedulas(auditFilter ? { auditId: auditFilter } : {}),
-      listAuditorias(),
-    ])
-    setRows(cedulaRows)
-    setAuditorias(auditoriaRows)
-  }, [auditFilter])
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-
-    load()
-      .catch((error) => toast.error(error.message || 'No se pudieron cargar las cédulas'))
-      .finally(() => { if (active) setLoading(false) })
-
-    return () => { active = false }
-  }, [load])
-
-  const refresh = async () => {
-    try {
-      await load()
-    } catch (error) {
-      toast.error(error.message || 'No se pudieron actualizar las cédulas')
-    }
-  }
+  const refresh = reload
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM, auditId: auditFilter || '' })

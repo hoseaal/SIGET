@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { UserRol } from '@prisma/client';
-import { changePasswordSchema, createUserSchema, updateUserSchema } from './user.schema.js';
+import {
+  changeOwnPasswordSchema,
+  changePasswordSchema,
+  createUserSchema,
+  updateUserSchema,
+} from './user.schema.js';
 
 const validUser = {
   name: 'Ana Pérez',
@@ -55,4 +60,14 @@ test('password schema requires 10 to 72 bytes', () => {
   assert.equal(changePasswordSchema.safeParse({ password: 'clave-segura-123' }).success, true);
   assert.equal(changePasswordSchema.safeParse({ password: 'corta' }).success, false);
   assert.equal(changePasswordSchema.safeParse({ password: 'x'.repeat(73) }).success, false);
+});
+
+test('own password schema requires current and new password', () => {
+  const valid = { currentPassword: 'clave-vieja-123', password: 'clave-nueva-123' };
+
+  assert.equal(changeOwnPasswordSchema.safeParse(valid).success, true);
+  assert.equal(changeOwnPasswordSchema.safeParse({ ...valid, currentPassword: '' }).success, false);
+  assert.equal(changeOwnPasswordSchema.safeParse({ ...valid, password: 'corta' }).success, false);
+  assert.equal(changeOwnPasswordSchema.safeParse({ password: valid.password }).success, false);
+  assert.equal(changeOwnPasswordSchema.safeParse({ ...valid, extra: true }).success, false);
 });

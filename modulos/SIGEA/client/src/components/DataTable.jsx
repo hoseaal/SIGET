@@ -29,9 +29,9 @@ export default function DataTable ({
   const visibleRows = filtered.slice(start, start + pageSize)
 
   return (
-    <div className="card-cet">
+    <div className="card">
       {searchable && (
-        <div className="card-header-cet">
+        <div className="card-header d-flex justify-content-between align-items-center gap-2 flex-wrap">
           <div className="input-group" style={{ maxWidth: 320 }}>
             <span className="input-group-text bg-white text-muted">
               <i className="bx bx-search"></i>
@@ -51,7 +51,7 @@ export default function DataTable ({
       )}
 
       <div className="table-responsive">
-        <table className="table table-cet align-middle">
+        <table className="table table-hover align-middle">
           <thead>
             <tr>
               {columns.map((column) => (
@@ -81,7 +81,7 @@ export default function DataTable ({
       </div>
 
       {filtered.length > pageSize && (
-        <div className="d-flex justify-content-between align-items-center px-3 py-2 border-top">
+        <div className="card-footer d-flex justify-content-between align-items-center">
           <span className="text-muted small">
             Página {currentPage} de {totalPages}
           </span>

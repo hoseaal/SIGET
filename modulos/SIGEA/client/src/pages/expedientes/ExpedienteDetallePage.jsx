@@ -6,6 +6,7 @@ import PageHeader from '../../components/PageHeader.jsx'
 import Loading from '../../components/Loading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ConfirmModal from '../../components/ConfirmModal.jsx'
+import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
   addTeamMember,
@@ -36,14 +37,7 @@ export default function ExpedienteDetallePage () {
   const navigate = useNavigate()
   const { user, can } = useAuth()
   const auditId = Number(id)
-  const [audit, setAudit] = useState(null)
-  const [team, setTeam] = useState([])
-  const [solicitudes, setSolicitudes] = useState([])
-  const [cedulas, setCedulas] = useState([])
-  const [users, setUsers] = useState([])
-  const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState('datos')
-  const [reloadKey, setReloadKey] = useState(0)
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ status: 'EN_CURSO', startDate: '', endDate: '' })
   const [teamForm, setTeamForm] = useState({ idUser: '', rol: 'AUDITOR' })
@@ -52,42 +46,38 @@ export default function ExpedienteDetallePage () {
 
   const canManageTeam = canAccess(user?.rol, 'expedientes', 'team')
 
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-
-    const requests = [
+  const { data, loading, reload } = useResource(
+    () => Promise.all([
       listAuditorias(),
       listTeam(auditId),
       listSolicitudes({ auditId }),
       listCedulas({ auditId }),
       canManageTeam ? listUsers() : Promise.resolve([]),
-    ]
+    ]).then(([auditorias, teamRows, solicitudRows, cedulaRows, userRows]) => ({
+      audit: auditorias.find((item) => item.id === auditId) || null,
+      team: teamRows,
+      solicitudes: solicitudRows,
+      cedulas: cedulaRows,
+      users: userRows,
+    })),
+    [auditId, canManageTeam],
+    { onError: (error) => toast.error(error.message || 'No se pudo cargar el expediente') },
+  )
 
-    Promise.all(requests)
-      .then(([auditorias, teamRows, solicitudRows, cedulaRows, userRows]) => {
-        if (!active) return
-        const found = auditorias.find((item) => item.id === auditId) || null
-        setAudit(found)
-        setTeam(teamRows)
-        setSolicitudes(solicitudRows)
-        setCedulas(cedulaRows)
-        setUsers(userRows)
-        if (found) {
-          setForm({
-            status: found.status,
-            startDate: toDateInput(found.startDate),
-            endDate: toDateInput(found.endDate),
-          })
-        }
-      })
-      .catch((error) => toast.error(error.message || 'No se pudo cargar el expediente'))
-      .finally(() => { if (active) setLoading(false) })
+  const audit = data?.audit || null
+  const team = data?.team || []
+  const solicitudes = data?.solicitudes || []
+  const cedulas = data?.cedulas || []
+  const users = data?.users || []
 
-    return () => { active = false }
-  }, [auditId, canManageTeam, reloadKey])
-
-  const reload = () => setReloadKey((value) => value + 1)
+  useEffect(() => {
+    if (!audit) return
+    setForm({
+      status: audit.status,
+      startDate: toDateInput(audit.startDate),
+      endDate: toDateInput(audit.endDate),
+    })
+  }, [audit])
 
   const handleFormChange = (event) => {
     const { name, value } = event.target

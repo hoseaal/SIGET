@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Col, Form, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
@@ -8,6 +8,7 @@ import FormModal from '../../components/FormModal.jsx'
 import ConfirmModal from '../../components/ConfirmModal.jsx'
 import Loading from '../../components/Loading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
+import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { createAuditoria, deleteAuditoria, listAuditorias } from '../../api/auditorias.js'
 import { listEntes } from '../../api/entes.js'
@@ -26,27 +27,19 @@ const STATUS_OPTIONS = ['EN_CURSO', 'CERRADA', 'SUSPENDIDA']
 
 export default function ExpedientesPage () {
   const { can } = useAuth()
-  const [rows, setRows] = useState([])
   const [entes, setEntes] = useState([])
   const [types, setTypes] = useState([])
   const [filters, setFilters] = useState({ status: '', entityId: '', typeId: '' })
-  const [loading, setLoading] = useState(true)
+  const { data, loading, reload } = useResource(
+    () => listAuditorias(filters),
+    [filters],
+    { onError: (error) => toast.error(error.message || 'No se pudieron cargar los expedientes') },
+  )
+  const rows = data || []
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
-
-  const loadAuditorias = useCallback(async () => {
-    try {
-      setRows(await listAuditorias(filters))
-    } catch (error) {
-      toast.error(error.message || 'No se pudieron cargar los expedientes')
-    } finally {
-      setLoading(false)
-    }
-  }, [filters])
-
-  useEffect(() => { loadAuditorias() }, [loadAuditorias])
 
   useEffect(() => {
     Promise.all([listEntes(), listAuditoriaTypes()])
@@ -59,7 +52,6 @@ export default function ExpedientesPage () {
 
   const handleFilter = (event) => {
     const { name, value } = event.target
-    setLoading(true)
     setFilters((current) => ({ ...current, [name]: value }))
   }
 
@@ -88,7 +80,7 @@ export default function ExpedientesPage () {
       toast.success('Expediente creado correctamente')
       setShowCreate(false)
       setForm(EMPTY_FORM)
-      await loadAuditorias()
+      await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo crear el expediente')
     } finally {
@@ -102,7 +94,7 @@ export default function ExpedientesPage () {
       await deleteAuditoria(deleteTarget.id)
       toast.success('Expediente eliminado correctamente')
       setDeleteTarget(null)
-      await loadAuditorias()
+      await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo eliminar el expediente')
     } finally {
@@ -185,7 +177,7 @@ export default function ExpedientesPage () {
               variant="outline-secondary"
               className="w-100"
               title="Limpiar filtros"
-              onClick={() => { setLoading(true); setFilters({ status: '', entityId: '', typeId: '' }) }}
+              onClick={() => setFilters({ status: '', entityId: '', typeId: '' })}
             >
               <i className="bx bx-x"></i>
             </Button>

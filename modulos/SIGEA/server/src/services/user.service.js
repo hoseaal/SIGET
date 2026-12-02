@@ -1,6 +1,11 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../config/prisma.js';
-import { changePasswordSchema, createUserSchema, updateUserSchema } from '../schemas/user.schema.js';
+import {
+  changeOwnPasswordSchema,
+  changePasswordSchema,
+  createUserSchema,
+  updateUserSchema,
+} from '../schemas/user.schema.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
 
 const bcryptRounds = 12;
@@ -84,6 +89,32 @@ export async function changeUserPassword(id, input) {
   } catch (error) {
     throw mapUserError(error);
   }
+}
+
+export async function changeOwnPassword(id, input) {
+  const { currentPassword, password } = parseOrThrow(changeOwnPasswordSchema, input);
+
+  const user = await prisma.usuario.findUnique({
+    where: { id },
+    select: { password: true },
+  });
+
+  if (!user) {
+    throw new HttpError(404, 'No se encontró el usuario solicitado.');
+  }
+
+  const currentPasswordIsValid = await bcrypt.compare(currentPassword, user.password);
+
+  if (!currentPasswordIsValid) {
+    throw new HttpError(400, 'La contraseña actual no es correcta.');
+  }
+
+  await prisma.usuario.update({
+    where: { id },
+    data: { password: await bcrypt.hash(password, bcryptRounds) },
+  });
+
+  return { message: 'Contraseña actualizada correctamente.' };
 }
 
 export async function deleteUser(id, requesterId) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button, Col, Form, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import PageHeader from '../../components/PageHeader.jsx'
@@ -6,6 +6,7 @@ import DataTable from '../../components/DataTable.jsx'
 import FormModal from '../../components/FormModal.jsx'
 import ConfirmModal from '../../components/ConfirmModal.jsx'
 import Loading from '../../components/Loading.jsx'
+import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { changePassword, createUser, deleteUser, listUsers, updateUser } from '../../api/users.js'
 import { ROLE_LABELS, ROLE_OPTIONS } from '../../utils/permissions.js'
@@ -20,8 +21,12 @@ const EMPTY_FORM = {
 
 export default function UsuariosPage () {
   const { user, can } = useAuth()
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { data, loading, reload } = useResource(
+    listUsers,
+    [],
+    { onError: (error) => toast.error(error.message || 'No se pudieron cargar los usuarios') },
+  )
+  const rows = data || []
   const [mode, setMode] = useState(null)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
@@ -29,18 +34,6 @@ export default function UsuariosPage () {
   const [passwordTarget, setPasswordTarget] = useState(null)
   const [password, setPassword] = useState('')
   const [deleteTarget, setDeleteTarget] = useState(null)
-
-  const load = useCallback(async () => {
-    try {
-      setRows(await listUsers())
-    } catch (error) {
-      toast.error(error.message || 'No se pudieron cargar los usuarios')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => { load() }, [load])
 
   const openCreate = () => {
     setForm(EMPTY_FORM)
@@ -94,7 +87,7 @@ export default function UsuariosPage () {
       }
 
       closeModal()
-      await load()
+      await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo guardar el usuario')
     } finally {
@@ -129,7 +122,7 @@ export default function UsuariosPage () {
       await deleteUser(deleteTarget.id)
       toast.success('Usuario eliminado correctamente')
       setDeleteTarget(null)
-      await load()
+      await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo eliminar el usuario')
     } finally {

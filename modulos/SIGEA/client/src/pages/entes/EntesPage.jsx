@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button, Col, Form, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import PageHeader from '../../components/PageHeader.jsx'
@@ -6,6 +6,7 @@ import DataTable from '../../components/DataTable.jsx'
 import FormModal from '../../components/FormModal.jsx'
 import ConfirmModal from '../../components/ConfirmModal.jsx'
 import Loading from '../../components/Loading.jsx'
+import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { createEnte, deleteEnte, listEntes, updateEnte } from '../../api/entes.js'
 
@@ -20,25 +21,17 @@ const EMPTY_FORM = {
 
 export default function EntesPage () {
   const { can } = useAuth()
-  const [rows, setRows] = useState([])
-  const [loading, setLoading] = useState(true)
+  const { data, loading, reload } = useResource(
+    listEntes,
+    [],
+    { onError: (error) => toast.error(error.message || 'No se pudieron cargar los entes') },
+  )
+  const rows = data || []
   const [mode, setMode] = useState(null)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
-
-  const load = useCallback(async () => {
-    try {
-      setRows(await listEntes())
-    } catch (error) {
-      toast.error(error.message || 'No se pudieron cargar los entes')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => { load() }, [load])
 
   const openCreate = () => {
     setForm(EMPTY_FORM)
@@ -98,7 +91,7 @@ export default function EntesPage () {
       }
 
       closeModal()
-      await load()
+      await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo guardar el ente')
     } finally {
@@ -112,7 +105,7 @@ export default function EntesPage () {
       await deleteEnte(deleteTarget.id)
       toast.success('Ente eliminado correctamente')
       setDeleteTarget(null)
-      await load()
+      await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo eliminar el ente')
     } finally {
