@@ -16,6 +16,7 @@ Sistema web modular diseñado para automatizar los procesos clave de la **Contra
 | Bienes Muebles       | `modulos/BienesMuebles/client`  | `modulos/BienesMuebles/server`  | 5001 | `api-bienes-muebles` | `dbsiget`            |
 | Recursos Humanos     | `modulos/RRHH/client`           | `modulos/RRHH/server`           | 5002 | `api-rrrhh`     | `dbsigetrrhh-1`      |
 | Soporte Técnico      | `modulos/Servicio_soporte/client`| `modulos/Servicio_soporte/server`| 5003 | `api-soporte`   | `control_informatica`|
+| SIGEA (Auditorías)   | `modulos/SIGEA/client`          | `modulos/SIGEA/server`          | 5005 | `api-sigea`     | `sigea_db`           |
 
 Además, el sistema cuenta con una **landing page** (`/home/`) que actúa como portal de entrada a los módulos.
 

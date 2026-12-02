@@ -1,8 +1,12 @@
 import { z } from 'zod';
-import { StatusAuditoria } from '@prisma/client';
+import { AuditoriaRol, StatusAuditoria } from '@prisma/client';
 
 export const statusAuditoriaSchema = z.enum(StatusAuditoria, {
   error: 'El estado indicado no es válido.',
+});
+
+export const auditoriaRolSchema = z.enum(AuditoriaRol, {
+  error: 'El rol de auditoría indicado no es válido.',
 });
 
 const idSchema = z.number()
@@ -34,3 +38,19 @@ export const createAuditoriaSchema = auditoriaBaseSchema.refine(
 );
 
 export const updateAuditoriaSchema = auditoriaBaseSchema.partial();
+
+export const addTeamMemberSchema = z.object({
+  idUser: idSchema,
+  rol: auditoriaRolSchema,
+}).strict();
+
+const queryIdSchema = z.coerce.number()
+  .int('El identificador debe ser un número entero positivo.')
+  .min(1, 'El identificador debe ser un número entero positivo.')
+  .max(2_147_483_647, 'El identificador excede el valor permitido.');
+
+export const auditoriaQuerySchema = z.object({
+  status: statusAuditoriaSchema.optional(),
+  entityId: queryIdSchema.optional(),
+  typeId: queryIdSchema.optional(),
+});

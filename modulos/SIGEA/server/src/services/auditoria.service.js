@@ -1,5 +1,10 @@
 import { prisma } from '../config/prisma.js';
-import { createAuditoriaSchema, updateAuditoriaSchema } from '../schemas/auditoria.schema.js';
+import {
+  addTeamMemberSchema,
+  auditoriaQuerySchema,
+  createAuditoriaSchema,
+  updateAuditoriaSchema,
+} from '../schemas/auditoria.schema.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
 
 async function assertRelationsExist(entityId, typeId) {
@@ -32,8 +37,27 @@ export async function createAuditoria(input) {
   }
 }
 
-export async function listAuditorias() {
+async function assertAuditoriaExists(id) {
+  const auditoria = await prisma.auditoria.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  if (!auditoria) {
+    throw new HttpError(404, 'No se encontró la auditoría solicitada.');
+  }
+}
+
+export async function listAuditorias(filters = {}) {
+  const { status, entityId, typeId } = parseOrThrow(auditoriaQuerySchema, filters);
+  const where = {};
+
+  if (status) where.status = status;
+  if (entityId) where.entityId = entityId;
+  if (typeId) where.typeId = typeId;
+
   return prisma.auditoria.findMany({
+    where,
     include: { ente: true, tipo: true },
     orderBy: { createdAt: 'desc' },
   });
@@ -73,6 +97,62 @@ export async function updateAuditoria(id, input) {
 
     throw error;
   }
+}
+
+export async function listTeam(auditId) {
+  await assertAuditoriaExists(auditId);
+
+  return prisma.usuarioAuditoria.findMany({
+    where: { idAudit: auditId },
+    include: {
+      usuario: { select: { id: true, name: true, ci: true, rol: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+export async function addTeamMember(auditId, input) {
+  const data = parseOrThrow(addTeamMemberSchema, input);
+  await assertAuditoriaExists(auditId);
+
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: data.idUser },
+    select: { id: true },
+  });
+
+  if (!usuario) {
+    throw new HttpError(404, 'No se encontró el usuario indicado.');
+  }
+
+  const existing = await prisma.usuarioAuditoria.findFirst({
+    where: { idAudit: auditId, idUser: data.idUser },
+    select: { id: true },
+  });
+
+  if (existing) {
+    throw new HttpError(409, 'El usuario ya está asignado a esta auditoría.');
+  }
+
+  return prisma.usuarioAuditoria.create({
+    data: { idAudit: auditId, idUser: data.idUser, rol: data.rol },
+    include: {
+      usuario: { select: { id: true, name: true, ci: true, rol: true } },
+    },
+  });
+}
+
+export async function removeTeamMember(auditId, teamId) {
+  const member = await prisma.usuarioAuditoria.findFirst({
+    where: { id: teamId, idAudit: auditId },
+    select: { id: true },
+  });
+
+  if (!member) {
+    throw new HttpError(404, 'No se encontró el miembro del equipo solicitado.');
+  }
+
+  await prisma.usuarioAuditoria.delete({ where: { id: teamId } });
+  return { message: 'Miembro del equipo eliminado correctamente.' };
 }
 
 export async function deleteAuditoria(id) {

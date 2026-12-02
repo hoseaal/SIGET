@@ -1,5 +1,9 @@
 import { prisma } from '../config/prisma.js';
-import { createSolicitudSchema, answerDetailSchema } from '../schemas/solicitud.schema.js';
+import {
+  createSolicitudSchema,
+  answerDetailSchema,
+  solicitudQuerySchema,
+} from '../schemas/solicitud.schema.js';
 import { addBusinessDays } from './businessDays.service.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
 
@@ -46,8 +50,15 @@ export async function createSolicitud(input) {
   });
 }
 
-export async function listSolicitudes() {
+export async function listSolicitudes(filters = {}) {
+  const { auditId, status } = parseOrThrow(solicitudQuerySchema, filters);
+  const where = {};
+
+  if (auditId) where.auditId = auditId;
+  if (status) where.status = status;
+
   return prisma.solicitud.findMany({
+    where,
     include: {
       auditoria: { include: { ente: true, tipo: true } },
       detalles: {

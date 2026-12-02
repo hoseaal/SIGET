@@ -43,5 +43,21 @@ Aplicar a cada endpoint los mismos pasos usados en autenticación:
 - [x] Nombres de funciones, variables y archivos de código en inglés.
 - [x] Corrección del JWT en `src/services/auth.service.js` (`createToken` recibía el id en vez del usuario).
 
+## Fase 5: Extensión para el frontend (✅ Completada)
+
+Prerrequisitos del cliente web SIGEA:
+
+- [x] `authorize(...roles)` en `src/middleware/auth.middleware.js` (403 por rol).
+- [x] Usuarios: `GET/POST/PUT/DELETE /api/users` y `PUT /api/users/:id/password`
+  (schema, test, servicio, controlador y ruta; contraseña nunca devuelta; no auto-eliminación).
+- [x] Catálogo `GET/POST /api/auditoria-types`.
+- [x] Cédulas: `GET/POST/PUT/DELETE /api/cedulas?auditId=` (solo metadatos).
+- [x] Equipo: `GET/POST/DELETE /api/auditorias/:id/team`.
+- [x] Filtros en auditorías (`status`, `entityId`, `typeId`) y solicitudes (`auditId`, `status`).
+- [x] Guards por rol aplicados a entes, auditorías, solicitudes, cédulas, tipos y usuarios.
+- [x] Pruebas de esquemas actualizadas (`npm test`: 38/38).
+- [x] Smoke de integración actualizado con login DIRECTOR y casos 403 (62/62).
+- [x] `docs/arquitectura.md` y `docs/agent.md` actualizados.
+
 ## Fases futuras
-- [ ] Definir con el usuario los siguientes endpoints y sus requisitos.
+- [ ] Fase 1 a 8 del frontend: ver `modulos/SIGEA/client/docs/plan_frontend.md`.

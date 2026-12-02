@@ -32,3 +32,6 @@ vendor/firebase/php-jwt/
 /modulos/SIGEA/server/node_modules/
 /modulos/SIGEA/server/dist/
 /modulos/SIGEA/server/src/generated/prisma/
+/modulos/SIGEA/client/node_modules/
+/modulos/SIGEA/client/dist/
+/modulos/SIGEA/client/.env

@@ -5,7 +5,7 @@ export const userRolSchema = z.enum(UserRol, {
   error: 'El rol indicado no es válido.',
 });
 
-const ciSchema = z.union([
+export const ciSchema = z.union([
   z.number(),
   z.string()
     .regex(/^\d+$/, 'La cédula debe ser un número entero positivo.')
@@ -17,7 +17,7 @@ const ciSchema = z.union([
     .max(2_147_483_647, 'La cédula excede el valor permitido.'),
 );
 
-const passwordSchema = z.string().refine(
+export const passwordSchema = z.string().refine(
   (password) => {
     const length = Buffer.byteLength(password, 'utf8');
     return length >= 10 && length <= 72;

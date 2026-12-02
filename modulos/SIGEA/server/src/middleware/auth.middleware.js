@@ -50,3 +50,17 @@ export const authenticate = async (request, response, next) => {
     response.status(500).json({ error: 'No se pudo validar la sesión.' });
   }
 };
+
+export const authorize = (...roles) => (request, response, next) => {
+  if (!request.authUser) {
+    response.status(401).json({ error: 'Se requiere una sesión válida.' });
+    return;
+  }
+
+  if (!roles.includes(request.authUser.rol)) {
+    response.status(403).json({ error: 'No tienes permiso para realizar esta acción.' });
+    return;
+  }
+
+  next();
+};

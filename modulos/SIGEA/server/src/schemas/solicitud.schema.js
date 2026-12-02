@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { StatusSolicitud } from '@prisma/client';
 
 const idSchema = z.number()
   .int('El identificador debe ser un número entero positivo.')
@@ -28,3 +29,15 @@ export const answerDetailSchema = z.object({
     .min(1, 'La respuesta es obligatoria.')
     .max(5_000, 'La respuesta no puede superar 5000 caracteres.'),
 }).strict();
+
+const queryIdSchema = z.coerce.number()
+  .int('El identificador debe ser un número entero positivo.')
+  .min(1, 'El identificador debe ser un número entero positivo.')
+  .max(2_147_483_647, 'El identificador excede el valor permitido.');
+
+export const solicitudQuerySchema = z.object({
+  auditId: queryIdSchema.optional(),
+  status: z.enum(StatusSolicitud, {
+    error: 'El estado indicado no es válido.',
+  }).optional(),
+});

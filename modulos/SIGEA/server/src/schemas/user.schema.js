@@ -1,0 +1,23 @@
+import { z } from 'zod';
+import { ciSchema, passwordSchema, userRolSchema } from './auth.schema.js';
+
+const nameSchema = z.string()
+  .trim()
+  .min(2, 'El nombre debe tener entre 2 y 100 caracteres.')
+  .max(100, 'El nombre debe tener entre 2 y 100 caracteres.');
+
+export const createUserSchema = z.object({
+  name: nameSchema,
+  ci: ciSchema,
+  password: passwordSchema,
+  rol: userRolSchema,
+}).strict();
+
+export const updateUserSchema = z.object({
+  name: nameSchema.optional(),
+  rol: userRolSchema.optional(),
+}).strict();
+
+export const changePasswordSchema = z.object({
+  password: passwordSchema,
+}).strict();

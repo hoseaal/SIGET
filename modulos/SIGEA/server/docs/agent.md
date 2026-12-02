@@ -21,16 +21,25 @@ deben replicar el mismo patrón descrito en `docs/arquitectura.md` (sección "Pa
 
 - `src/index.js`: servidor Express y montaje de rutas.
 - `src/routes/auth.routes.js`: endpoints de autenticación.
-- `src/routes/ente.routes.js`, `src/routes/auditoria.routes.js`, `src/routes/solicitud.routes.js`: rutas de los módulos.
+- `src/routes/user.routes.js`, `src/routes/ente.routes.js`, `src/routes/auditoria.routes.js`,
+  `src/routes/auditoriaType.routes.js`, `src/routes/solicitud.routes.js`,
+  `src/routes/cedula.routes.js`: rutas de los módulos.
 - `src/controllers/auth.controller.js`: manejo HTTP y respuestas.
-- `src/controllers/ente.controller.js`, `src/controllers/auditoria.controller.js`, `src/controllers/solicitud.controller.js`: lógica HTTP de cada módulo.
+- `src/controllers/user.controller.js`, `src/controllers/ente.controller.js`,
+  `src/controllers/auditoria.controller.js`, `src/controllers/auditoriaType.controller.js`,
+  `src/controllers/solicitud.controller.js`, `src/controllers/cedula.controller.js`: lógica HTTP.
 - `src/services/auth.service.js`: registro, inicio de sesión y consulta de cuenta.
-- `src/services/ente.service.js`, `src/services/auditoria.service.js`, `src/services/solicitud.service.js`: lógica de negocio y acceso a Prisma de cada módulo.
+- `src/services/user.service.js`: CRUD de usuarios, roles y contraseñas.
+- `src/services/ente.service.js`, `src/services/auditoria.service.js`,
+  `src/services/auditoriaType.service.js`, `src/services/solicitud.service.js`,
+  `src/services/cedula.service.js`: lógica de negocio y acceso a Prisma de cada módulo.
 - `src/services/businessDays.service.js`: `addBusinessDays(startDate, businessDays)` (salta sábados y domingos).
-- `src/schemas/auth.schema.js`: esquemas Zod de registro y login.
-- `src/schemas/ente.schema.js`, `src/schemas/auditoria.schema.js`, `src/schemas/solicitud.schema.js`: esquemas Zod de los módulos.
+- `src/schemas/auth.schema.js`: esquemas Zod de registro y login (exporta `ciSchema`, `passwordSchema` y `userRolSchema`).
+- `src/schemas/user.schema.js`, `src/schemas/ente.schema.js`, `src/schemas/auditoria.schema.js`,
+  `src/schemas/auditoriaType.schema.js`, `src/schemas/solicitud.schema.js`,
+  `src/schemas/cedula.schema.js`: esquemas Zod de los módulos.
 - `src/schemas/*.schema.test.js`: pruebas de los esquemas con `node:test`.
-- `src/middleware/auth.middleware.js`: validación de JWT.
+- `src/middleware/auth.middleware.js`: `authenticate` (JWT) y `authorize(...roles)` (403).
 - `src/config/`: configuración de Prisma y JWT.
 - `src/utils/http-error.js`: `HttpError`, manejo de errores de Prisma y utilidades de validación.
 - `prisma/seed.js`: creación opcional de la cuenta inicial.
@@ -44,7 +53,10 @@ deben replicar el mismo patrón descrito en `docs/arquitectura.md` (sección "Pa
 - Los identificadores de funciones, variables y archivos usan inglés; los mensajes al usuario y los
   nombres de dominio/modelos de Prisma se mantienen en español.
 - No devolver contraseñas ni secretos.
-- El rol de registro se define en el servidor, nunca desde la petición.
+- El rol de registro se define en el servidor, nunca desde la petición. El registro público solo
+  crea `ASISTENTE_ADMINISTRATIVO`; las cuentas con rol se crean por `/api/users`.
+- Aplicar `authorize(...roles)` a toda ruta de escritura según la matriz documentada en
+  `docs/arquitectura.md`; las lecturas de catálogos y listados requieren solo `authenticate`.
 - Los errores se lanzan como `HttpError` y se responden con `sendControllerError`; los IDs de ruta
   se validan con `parsePositiveInteger`.
 - El esquema y las migraciones existentes se conservan; no borrar ni modificar datos de MySQL sin autorización explícita.

@@ -12,18 +12,23 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | POST | `/api/auth/register` | Público; asigna siempre el rol `ASISTENTE_ADMINISTRATIVO` |
 | POST | `/api/auth/login` | Público |
 | GET | `/api/auth/me` | Requiere un encabezado Authorization con el esquema Bearer y el token |
-| POST | `/api/entes` | Requiere token |
+| GET/POST/PUT/DELETE | `/api/users` | DIRECTOR y JEFE_DIVISION_GENERAL (DELETE solo DIRECTOR) |
+| PUT | `/api/users/:id/password` | DIRECTOR y JEFE_DIVISION_GENERAL |
+| POST | `/api/entes` | Token + rol con permiso de escritura |
 | GET | `/api/entes` | Requiere token |
-| PUT | `/api/entes/:id` | Requiere token |
-| DELETE | `/api/entes/:id` | Requiere token |
-| POST | `/api/auditorias` | Requiere token |
-| GET | `/api/auditorias` | Requiere token |
-| PUT | `/api/auditorias/:id` | Requiere token |
-| DELETE | `/api/auditorias/:id` | Requiere token |
-| POST | `/api/solicitudes` | Requiere token |
-| GET | `/api/solicitudes` | Requiere token |
-| PUT | `/api/solicitudes/detalles/:id/responder` | Requiere token |
-| POST | `/api/solicitudes/detalles/:id/ratificar` | Requiere token |
+| PUT | `/api/entes/:id` | Token + rol con permiso de escritura |
+| DELETE | `/api/entes/:id` | DIRECTOR y JEFE_DIVISION_GENERAL |
+| POST | `/api/auditorias` | Token + rol con permiso de escritura |
+| GET | `/api/auditorias?status=&entityId=&typeId=` | Requiere token |
+| PUT | `/api/auditorias/:id` | Token + rol con permiso de escritura |
+| DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL |
+| GET/POST/DELETE | `/api/auditorias/:id/team` | Lectura autenticada; escritura DIRECTOR, JEFE y SUPERVISOR |
+| GET/POST | `/api/auditoria-types` | Lectura autenticada; alta DIRECTOR y JEFE |
+| POST | `/api/solicitudes` | Token + rol con permiso de creación |
+| GET | `/api/solicitudes?auditId=&status=` | Requiere token |
+| PUT | `/api/solicitudes/detalles/:id/responder` | Token + rol con permiso de respuesta |
+| POST | `/api/solicitudes/detalles/:id/ratificar` | DIRECTOR, JEFE, SUPERVISOR y ABOGADO |
+| GET/POST/PUT/DELETE | `/api/cedulas?auditId=` | Lectura autenticada; escritura según matriz |
 
 El registro recibe `name`, `ci` y `password`. El inicio de sesión devuelve `{ token, user }`.
 La entrada se valida con Zod en `src/schemas/auth.schema.js`; los esquemas normalizan el nombre
@@ -31,6 +36,42 @@ y la cédula, validan el tamaño UTF-8 de la contraseña y rechazan campos extra
 Los controladores HTTP están en `src/controllers/auth.controller.js`; la lógica de cuenta,
 contraseñas y JWT está en `src/services/auth.service.js`. El middleware de sesión está en
 `src/middleware/auth.middleware.js`.
+
+### Autorización por rol
+
+`authenticate` valida el JWT y recarga el rol desde la base de datos en `request.authUser`.
+`authorize(...roles)` responde `403` cuando el rol no está permitido. La matriz aplicada es:
+
+| Módulo | DIRECTOR | JEFE_DIVISION_GENERAL | SUPERVISOR | ABOGADO | ANALISTA_ADMINISTRATIVO | AUDITOR | ASISTENTE_ADMINISTRATIVO | AUXILIAR_OFICINA |
+|---|---|---|---|---|---|---|---|---|
+| Usuarios | CRUD | V·C·E | V | — | — | — | — | — |
+| Entes | CRUD | CRUD | V·C·E | V | V·C·E | V | V | V |
+| Auditorías | CRUD | CRUD | V·C·E | V·C·E | V·C·E | V·E | V | V |
+| Solicitudes | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R | V·R | V·R | V |
+| Cédulas | CRUD | CRUD | V·C·E·X | V·C·E | V·C | V·C | V | V |
+
+(V=ver, C=crear, E=editar, X=eliminar, R=responder, T=ratificar)
+
+### Usuarios
+
+`src/schemas/user.schema.js` reutiliza `ciSchema`, `passwordSchema` y `userRolSchema` de
+autenticación. `src/services/user.service.js` nunca devuelve la contraseña, permite asignar
+cualquier rol, evita que una cuenta se elimine a sí misma y traduce `P2002` (cédula duplicada) y
+`P2003` (auditorías asignadas) a `409`. El registro público se mantiene limitado a
+`ASISTENTE_ADMINISTRATIVO`; la creación de cuentas con rol se hace por `/api/users`.
+
+### Tipos de auditoría y cédulas
+
+`/api/auditoria-types` expone el catálogo usado por el formulario de expedientes.
+`src/services/cedula.service.js` gestiona los metadatos (`auditId`, `code`, `description`,
+`pdfPath`) y valida que la auditoría exista. La carga de archivos PDF no forma parte del MVP.
+
+### Equipo de auditoría y filtros
+
+`/api/auditorias/:id/team` administra `UsuarioAuditoria` (roles `COORDINADOR`, `AUDITOR`,
+`ASISTENTE`, `SUPERVISOR`) e impide duplicar un usuario en la misma auditoría. Los listados
+aceptan filtros opcionales validados con Zod: auditorías por `status`, `entityId` y `typeId`;
+solicitudes por `auditId` y `status`; cédulas por `auditId`.
 
 ### Entes
 

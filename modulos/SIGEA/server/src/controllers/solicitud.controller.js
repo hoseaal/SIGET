@@ -26,9 +26,9 @@ export async function createSolicitud(request, response) {
   }
 }
 
-export async function listSolicitudes(_request, response) {
+export async function listSolicitudes(request, response) {
   try {
-    response.json(await solicitudService.listSolicitudes());
+    response.json(await solicitudService.listSolicitudes(request.query));
   } catch (error) {
     sendControllerError(error, response, 'listar solicitudes');
   }

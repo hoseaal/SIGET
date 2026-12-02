@@ -1,0 +1,436 @@
+# Plan de elaboración del frontend SIGEA
+
+Documento de trabajo para construir el cliente web del módulo **SIGEA** (Sistema Integral de
+Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
+
+- **Ubicación del cliente:** `modulos/SIGEA/client`
+- **API:** `modulos/SIGEA/server` (Express + Prisma + MySQL)
+- **Alcance:** MVP con los módulos Usuarios, Entes, Expedientes (auditorías), Solicitudes y
+  Ratificación, y Cédulas, con control de acceso por roles a través del token JWT.
+- **Estado (2026-11-18):** Fase 0 completada y verificada; Fases 1–6 implementadas; Fase 7 parcial;
+  Fase 8 pendiente de QA por rol y documentación de despliegue. Ver §15.
+
+---
+
+## 1. Objetivos
+
+1. Digitalizar el flujo de auditorías: ente → expediente → solicitud → respuesta → ratificación → cédula.
+2. Reutilizar la identidad visual y los patrones de los módulos existentes de SIGET.
+3. Aplicar permisos por rol de extremo a extremo (backend con `authorize`, frontend con matriz).
+4. Entregar un cliente estático compilable y desplegable con Nginx/PM2.
+
+## 2. Alcance del MVP
+
+| Módulo | Incluido |
+|---|---|
+| Usuarios | Listado, alta, edición (nombre/rol), cambio de contraseña, eliminación |
+| Entes | Listado, alta, edición, eliminación con validación de dependencias |
+| Expedientes | Listado con filtros, alta, edición, detalle con equipo, solicitudes y cédulas |
+| Solicitudes y ratificación | Alta con detalles múltiples, respuesta, ratificación 1 y 2, derivación |
+| Cédulas | Listado global/por expediente, alta, edición y eliminación de metadatos |
+| Sesión | Login con cédula y contraseña, cierre de sesión, expiración de token |
+| Roles | Matriz de permisos por módulo y acción, menú y rutas protegidas, página 403 |
+
+**Fuera de alcance:** carga/descarga de archivos PDF de cédulas, notificaciones por correo,
+reportes/exportación, recuperación de contraseña, auditoría de cambios (bitácora).
+
+## 3. Stack y versiones
+
+| Pieza | Versión | Motivo |
+|---|---|---|
+| Vite | 6.x | Igual que `soporte_tecnico/client` y `RRHH/client` |
+| React / React DOM | 19.1 | Versión usada por los tres clientes |
+| React Router DOM | 6.30 | Enrutado y rutas protegidas |
+| Bootstrap | 5.3.5 | Base de la plantilla Sneat |
+| react-bootstrap | 2.10 | Modales, dropdowns, formularios |
+| react-toastify | 11 | Avisos de éxito/error |
+| react-icons | 5.5 | Iconografía dentro de React |
+| ESLint | 8.57.1 (configuración de RRHH) | `npm run lint`; se mantiene por compatibilidad con los demás clientes |
+
+**Nota:** `react-bootstrap@2.10.10` arrastra `@react-aria/ssr`; la versión `3.10.1` publicada está
+rota para Vite (falta `dist/exports/SSRProvider.mjs`), por eso `package.json` fija
+`overrides: { "@react-aria/ssr": "3.9.10" }`. No quitar ese override sin verificar `npm run build`.
+
+**No se usa** Tailwind (solo la landing), Next.js (no hay SSR), MUI/AntD (rompen la identidad
+Sneat) ni librerías de datos (las listas del MVP son pequeñas y se paginan en cliente).
+
+## 4. Integración con la API
+
+### 4.1 Autenticación
+
+El backend SIGEA usa **Bearer token** (no cookies), a diferencia de RRHH/Bienes/Soporte.
+
+- `POST /api/auth/login` → `{ token, user }`; el token dura 8 horas.
+- El token se guarda en `localStorage` con la clave `sigea_token`.
+- `helpFetch` añade `Authorization: Bearer <token>` en cada petición.
+- Ante `401`, se limpia la sesión y se redirige a `/login` mostrando "La sesión ha vencido".
+- Al arrancar, `AuthContext` llama a `GET /api/auth/me` para restaurar el usuario.
+
+### 4.2 Namespace de la API
+
+Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sigea`:
+
+| Entorno | Configuración |
+|---|---|
+| Desarrollo | Vite proxy `/api/sigea/*` → `http://localhost:5005/api/*` |
+| Producción | `location /api/sigea/ { proxy_pass http://127.0.0.1:5005/api/; }` |
+
+### 4.3 Endpoints existentes
+
+| Método | Ruta | Uso en el cliente |
+|---|---|---|
+| POST | `/api/auth/login` | Login |
+| GET | `/api/auth/me` | Restaurar sesión |
+| GET/POST/PUT/DELETE | `/api/entes` | Módulo Entes |
+| GET/POST/PUT/DELETE | `/api/auditorias` | Módulo Expedientes |
+| GET/POST | `/api/solicitudes` | Módulo Solicitudes |
+| PUT | `/api/solicitudes/detalles/:id/responder` | Responder detalle |
+| POST | `/api/solicitudes/detalles/:id/ratificar` | Ratificar detalle |
+
+### 4.4 Endpoints de la Fase 0
+
+| Método | Ruta | Roles |
+|---|---|---|
+| GET | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL |
+| POST | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL |
+| PUT | `/api/users/:id` | DIRECTOR, JEFE_DIVISION_GENERAL |
+| PUT | `/api/users/:id/password` | DIRECTOR, JEFE_DIVISION_GENERAL |
+| DELETE | `/api/users/:id` | DIRECTOR |
+| GET | `/api/auditoria-types` | Autenticado |
+| POST | `/api/auditoria-types` | DIRECTOR, JEFE_DIVISION_GENERAL |
+| GET | `/api/cedulas?auditId=` | Autenticado |
+| POST | `/api/cedulas` | Según matriz |
+| PUT | `/api/cedulas/:id` | Según matriz |
+| DELETE | `/api/cedulas/:id` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
+| GET | `/api/auditorias/:id/team` | Autenticado |
+| POST/DELETE | `/api/auditorias/:id/team` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
+
+Filtros añadidos: `GET /api/auditorias?status=&entityId=&typeId=` y
+`GET /api/solicitudes?auditId=&status=`.
+
+## 5. Matriz de roles
+
+V = ver, C = crear, E = editar, X = eliminar, R = responder, T = ratificar.
+
+| Módulo | DIRECTOR | JEFE_DIV | SUPERVISOR | ABOGADO | ANALISTA | AUDITOR | ASISTENTE | AUXILIAR |
+|---|---|---|---|---|---|---|---|---|
+| Usuarios | V·C·E·X | V·C·E | V | — | — | — | — | — |
+| Entes | V·C·E·X | V·C·E·X | V·C·E | V | V·C·E | V | V | V |
+| Expedientes | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·E | V | V |
+| Solicitudes | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R | V·R | V·R | V |
+| Cédulas | V·C·E·X | V·C·E·X | V·C·E·X | V·C·E | V·C | V·C | V | V |
+
+Reglas adicionales:
+
+- Un usuario nunca puede eliminarse a sí mismo.
+- Solo DIRECTOR y JEFE_DIVISION_GENERAL pueden crear o modificar usuarios.
+- El registro público (`/api/auth/register`) sigue existiendo con rol fijo ASISTENTE_ADMINISTRATIVO,
+  pero la UI no lo expone; la creación real se hace por `/api/users`.
+- El backend aplica la matriz con el middleware `authorize(...roles)`; el frontend replica la
+  matriz en `src/utils/permissions.js` para menú, rutas y botones.
+
+## 6. Estructura del cliente
+
+```
+modulos/SIGEA/client/
+├── index.html
+├── package.json
+├── package-lock.json
+├── vite.config.js
+├── .eslintrc.cjs
+├── docs/plan_frontend.md
+├── public/assets/                 # Sneat: css, vendor, fonts, img
+└── src/
+    ├── main.jsx                   # BrowserRouter basename="/SIGEA/"
+    ├── App.jsx                    # AuthProvider + routes + ToastContainer
+    ├── index.css                  # ajustes sobre Sneat
+    ├── api/
+    │   ├── auth.js
+    │   ├── users.js
+    │   ├── entes.js
+    │   ├── auditorias.js          # incluye equipo
+    │   ├── types.js
+    │   ├── solicitudes.js
+    │   └── cedulas.js
+    ├── context/AuthContext.jsx
+    ├── router/
+    │   ├── AppRoutes.jsx
+    │   └── ProtectedRoute.jsx
+    ├── layouts/DashboardLayout.jsx
+    ├── components/
+    │   ├── DataTable.jsx
+    │   ├── StatusBadge.jsx
+    │   ├── ConfirmModal.jsx
+    │   ├── FormModal.jsx
+    │   ├── PageHeader.jsx
+    │   ├── EmptyState.jsx
+    │   └── Loading.jsx
+    ├── utils/
+    │   ├── helpFetch.js
+    │   ├── permissions.js
+    │   └── format.js
+    └── pages/
+        ├── authentication/LoginPage.jsx
+        ├── authentication/ForbiddenPage.jsx
+        ├── dashboard/DashboardPage.jsx
+        ├── usuarios/UsuariosPage.jsx
+        ├── entes/EntesPage.jsx
+        ├── expedientes/ExpedientesPage.jsx
+        ├── expedientes/ExpedienteDetallePage.jsx
+        ├── solicitudes/SolicitudesPage.jsx
+        └── cedulas/CedulasPage.jsx
+```
+
+**Diferencia con el diseño inicial:** no existen `hooks/useResource.js`, `RoleGate.jsx` ni archivos
+`*Modal.jsx` por página. Los formularios se resuelven con `FormModal` embebido en cada página y los
+permisos con `can(...)` de `AuthContext`. Se descartaron por simplicidad; si el cliente crece,
+`useResource` y `RoleGate` siguen siendo buenas extracciones.
+
+## 7. Diseño funcional por módulo
+
+### 7.1 Sesión y layout
+
+- Login con cédula y contraseña; errores del backend en toast.
+- Menú lateral filtrado por rol: Inicio, Usuarios, Entes, Expedientes, Solicitudes, Cédulas.
+- Cabecera con nombre, rol y cierre de sesión.
+- Rutas protegidas por `allowedRoles`; acceso directo no permitido → página 403.
+
+### 7.2 Usuarios
+
+- Tabla: nombre, cédula, rol, fecha de creación, auditorías asignadas.
+- Alta/edición en modal: nombre, cédula, rol, contraseña (solo alta).
+- Cambio de contraseña en modal aparte.
+- Eliminar con confirmación; si tiene auditorías asignadas se muestra el 409 del backend.
+
+### 7.3 Entes
+
+- Tabla: nombre, RIF, siglas, autoridad, teléfono, nº de expedientes.
+- Alta/edición: `name`, `rif`, `acronym`, `authority`, `phone`, `address`.
+- Eliminar: si tiene auditorías, mostrar "No se puede eliminar porque tiene auditorías asociadas".
+
+### 7.4 Expedientes (auditorías)
+
+- Listado con filtros por ente, tipo y estado; badges EN_CURSO/CERRADA/SUSPENDIDA.
+- Alta: `auditNumber`, ente (select), tipo (select del catálogo), fechas y estado.
+- Detalle `/expedientes/:id` con pestañas:
+  - **Datos:** edición de estado, fechas y relaciones.
+  - **Equipo:** usuarios asignados con rol de auditoría (COORDINADOR/AUDITOR/ASISTENTE/SUPERVISOR).
+  - **Solicitudes:** solicitudes del expediente con acceso a responder/ratificar.
+  - **Cédulas:** cédulas del expediente con alta/edición/baja.
+
+### 7.5 Solicitudes y ratificación
+
+- Listado agrupado por expediente, con estado y vencimiento (`dueDate`).
+- Alta: expediente, días hábiles y lista dinámica de detalles; el `dueDate` lo calcula el backend.
+- Responder: modal con textarea; el detalle pasa a RESPONDIDA.
+- Ratificar: botón con feedback explícito:
+  - 1.ª ratificación → número 1, detalle RATIFICADA.
+  - 2.ª ratificación → número 2, detalle RATIFICADA.
+  - 3.ª intento → no crea registro, detalle DERIVADA y mensaje informativo.
+- Mostrar historial de respuestas y ratificaciones del detalle.
+
+### 7.6 Cédulas
+
+- Listado global y filtrado por expediente.
+- Alta/edición: expediente, `code`, `description`.
+- `pdfPath` se muestra como referencia de solo lectura (la carga de PDF queda fuera del MVP).
+- Eliminar con confirmación.
+
+### 7.7 Dashboard
+
+- KPIs: entes, expedientes por estado, solicitudes pendientes/vencidas, cédulas.
+- Últimos expedientes y solicitudes con vencimiento próximo.
+- Los cálculos se hacen en cliente a partir de los listados del MVP.
+
+## 8. Flujos clave
+
+### 8.1 Login
+
+1. `POST /api/auth/login` con `{ ci, password }`.
+2. Guardar `token` y `user` en el contexto y el token en `localStorage`.
+3. Navegar a `/`; el layout carga el menú según `user.rol`.
+
+### 8.2 Crear expediente
+
+1. Cargar entes (`GET /api/entes`) y tipos (`GET /api/auditoria-types`).
+2. Enviar `POST /api/auditorias`.
+3. Ante 409 por número duplicado, mostrar el mensaje y conservar el formulario.
+
+### 8.3 Responder y ratificar
+
+1. Desde la solicitud, abrir el detalle.
+2. Responder → `PUT /api/solicitudes/detalles/:id/responder`.
+3. Ratificar → `POST /api/solicitudes/detalles/:id/ratificar`; si la respuesta es 200 con
+   `detalle.status = DERIVADA`, informar que ya no se crean más ratificaciones.
+4. Refrescar la solicitud en la lista sin recargar la página.
+
+## 9. Fases, entregables y estimación
+
+| Fase | Entregable | Días | Estado |
+|---|---|---|---|
+| 0 | Backend: `authorize`, usuarios, tipos, cédulas, equipo, filtros, tests y smoke | 3–4 | Completada y verificada |
+| 1 | Scaffold, assets Sneat, `helpFetch`, `AuthContext`, Login, layout, guard, 403/404 | 1.5 | Completada (404 pendiente) |
+| 2 | Módulo Usuarios | 1.5 | Completada |
+| 3 | Módulo Entes | 1.5 | Completada |
+| 4 | Expedientes: listado, filtros, alta, detalle y equipo | 3 | Completada |
+| 5 | Solicitudes y ratificación | 3 | Completada (historial detallado pendiente) |
+| 6 | Cédulas | 1 | Completada |
+| 7 | Dashboard y pulido (vacío/error/carga, responsive) | 2 | Parcial |
+| 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial |
+| **Total** | | **~18–19 días** | |
+
+### Checklist por fase
+
+**Fase 0 — Backend** ✅
+
+- [x] `authorize(...roles)` con respuesta 403.
+- [x] `user.schema.js`, `user.service.js`, `user.controller.js`, `user.routes.js` + test.
+- [x] `auditoriaType` (GET/POST) con servicio y ruta.
+- [x] `cedula.schema.js`, `cedula.service.js`, `cedula.controller.js`, `cedula.routes.js` + test.
+- [x] Equipo de auditoría (GET/POST/DELETE).
+- [x] Filtros de auditorías y solicitudes.
+- [x] Guards aplicados a rutas de escritura existentes.
+- [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
+- [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
+- [x] `npm test` del backend en verde (38/38).
+
+**Fase 1 — Scaffold** ✅
+
+- [x] Scaffold con Vite + React + SWC; dependencias instaladas.
+- [x] Assets Sneat copiados y `index.html` configurado.
+- [x] `vite.config.js` con `base: '/SIGEA/'` y proxy `/api/sigea`.
+- [x] ESLint de RRHH (8.57.1) copiado y `npm run lint` operativo.
+- [x] `AuthContext`, `helpFetch`, `permissions.js`, rutas, layout, login y 403.
+- [ ] Página 404 dedicada (hoy el wildcard redirige a `/`).
+
+**Fases 2–6 — Módulos**
+
+- [x] Cada página con carga, vacío, error y éxito.
+- [x] Formularios con validación cliente alineada a Zod.
+- [x] Acciones visibles solo si `permissions.js` lo permite.
+
+**Fase 7 — Dashboard y pulido**
+
+- [x] KPIs y listas recientes (parcial: falta el conteo de vencidas y próximos vencimientos).
+- [ ] Responsive en menú y tablas (pendiente de revisión manual formal).
+- [x] Mensajes de sesión expirada y errores de red.
+
+**Fase 8 — QA y entrega**
+
+- [ ] Recorrido completo por cada rol de la matriz.
+- [x] `npm run lint` y `npm run build` sin errores; integración vía proxy verificada.
+- [ ] Configuración Nginx/PM2 documentada.
+- [ ] Build del cliente documentado en el README raíz.
+
+## 10. Criterios de aceptación
+
+1. Login con cédula/contraseña y restauración de sesión tras recargar.
+2. Token vencido o inválido → aviso y redirección a login.
+3. Menú, rutas y botones coherentes con la matriz de roles; acceso directo no permitido → 403.
+4. Errores `{ error }` del backend visibles en toast sin romper el formulario.
+5. Flujo completo: ente → expediente → solicitud → respuesta → ratificación 1/2 → derivación.
+6. Eliminaciones con dependencias muestran el mensaje 409 correspondiente.
+7. `npm run lint`, `npm run build` y el smoke de integración en verde.
+8. Documentación del plan y del backend actualizada.
+
+## 11. Pruebas manuales por rol
+
+| Escenario | Rol | Resultado esperado |
+|---|---|---|
+| Gestionar usuarios | DIRECTOR | Ve el módulo y puede crear/editar/eliminar |
+| Intentar gestionar usuarios | SUPERVISOR | No ve el menú; URL directa → 403 |
+| Crear ente | ANALISTA | Permitido |
+| Eliminar ente con expedientes | DIRECTOR | 409 con mensaje claro |
+| Crear expediente | ABOGADO | Permitido |
+| Cambiar estado de expediente | AUDITOR | Permitido |
+| Responder solicitud | ASISTENTE | Permitido |
+| Ratificar solicitud | AUXILIAR | Botón oculto / 403 |
+| Crear cédula | AUDITOR | Permitido |
+| Eliminar cédula | ANALISTA | Botón oculto / 403 |
+
+## 12. Riesgos y mitigaciones
+
+| Riesgo | Mitigación |
+|---|---|
+| Token sin refresh (8 h) | Manejo de 401 y aviso de re-login |
+| `auditNumber` duplicado | Mensaje 409 y formulario conservado |
+| `/api` ocupado en Nginx | Namespace `/api/sigea` |
+| Fechas en UTC | Formatear en `utils/format.js` a hora local |
+| Listas grandes sin paginación server | Paginación local en `DataTable` |
+| Cambios de guards rompen el smoke | Smoke autenticado como DIRECTOR + casos 403 |
+| Datos MySQL compartidos | Reutilizar registros existentes; no borrar sin autorización |
+
+## 13. Comandos
+
+```bash
+# Backend
+cd modulos/SIGEA/server
+npm install
+npm run dev            # API en http://localhost:5005
+npm test               # pruebas de esquemas
+
+# Frontend
+cd modulos/SIGEA/client
+npm install
+npm run dev            # http://localhost:5175/SIGEA/
+npm run lint
+npm run build
+npm run preview
+
+# Atajos desde la raíz del repositorio
+npm run devsigea       # API SIGEA
+npm run startsigea     # cliente SIGEA
+```
+
+## 14. Convenciones
+
+- Código, archivos y nombres de funciones/variables en inglés; textos de interfaz en español.
+- Dominio y modelos Prisma conservan sus nombres en español (`Ente`, `Auditoria`, `Solicitud`,
+  `DetalleSolicitud`, `Cedula`, `Usuario`, `UsuarioAuditoria`).
+- Componentes funcionales con hooks; sin clases.
+- Un archivo de API por módulo; sin lógica de negocio en las páginas.
+- Errores centralizados en `helpFetch` y mostrados con `react-toastify`.
+
+## 15. Estado de implementación y brechas
+
+### 15.1 Verificado (2026-11-18)
+
+- Backend: `npm test` 38/38 y smoke de integración 62/62 contra MySQL real.
+- Cliente: `npm run lint` sin errores y `npm run build` correcto.
+- Integración real mediante Vite (5175) y proxy: login DIRECTOR, listados, CRUD de cédulas y
+  alta/baja de equipo.
+- Datos y procesos de prueba limpiados tras la verificación.
+
+### 15.2 Implementado con diferencias respecto al diseño
+
+| Tema | Plan original | Implementación actual |
+|---|---|---|
+| Formularios | Archivos `*Modal.jsx` por página | `FormModal` embebido en cada página |
+| Permisos en UI | `RoleGate` | `can(...)` de `AuthContext` |
+| Carga de datos | `hooks/useResource.js` | `useEffect` + función `load` por página |
+| Solicitudes | Listado agrupado por expediente | Lista plana con búsqueda y filtro `?auditId=` |
+| Detalle de expediente | Edición de relaciones | Solo estado y fechas; equipo en pestaña propia |
+| ESLint | 9 | 8.57.1 |
+
+### 15.3 Brechas pendientes
+
+| # | Brecha | Impacto | Acción propuesta |
+|---|---|---|---|
+| 1 | No hay página 404 dedicada | Bajo | Ruta `*` dentro del layout con página "No encontrado" y enlace a Inicio |
+| 2 | Dashboard sin KPI de vencidas ni próximos vencimientos | Medio | Calcular `dueDate < hoy` con estado `EN_ESPERA` y listar los 5 próximos |
+| 3 | Solicitudes sin agrupación por expediente ni historial detallado de ratificaciones | Medio | Agrupar por expediente o fila expandible; mostrar número, fecha y autor de cada ratificación |
+| 4 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
+| 5 | Sin documentación de despliegue del cliente | Alto | Añadir Nginx (`/SIGEA/` y `/api/sigea/`), build y PM2 al README/arquitectura |
+| 6 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11 con un usuario de cada rol |
+| 7 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
+
+### 15.4 Nota operativa
+
+En la base de datos compartida existe un ente con id 11 ("Ministerio del Poder Popular para la
+Ciencia y Tecnología") cuyo origen se desconoce. El frontend no lo elimina automáticamente; su
+destino queda pendiente de decisión.
+
+### 15.5 Fuera de alcance (sin cambios)
+
+Carga/descarga de PDF, notificaciones por correo, reportes/exportación, recuperación de contraseña
+y bitácora de cambios.
