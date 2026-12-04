@@ -7,9 +7,10 @@ Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
 - **API:** `modulos/SIGEA/server` (Express + Prisma + MySQL)
 - **Alcance:** MVP con los módulos Usuarios, Entes, Expedientes (auditorías), Solicitudes y
   Ratificación, y Cédulas, con control de acceso por roles a través del token JWT.
-- **Estado (2026-12-02):** Fase 0 completada y verificada; Fases 1–6 implementadas; Fase 7 parcial;
-  Fase 8 pendiente de QA por rol y documentación de despliegue. Se completó la alineación visual con
-  el cliente RRHH (login, layout, panel, notificaciones y cambio de contraseña). Ver §15.
+- **Estado (2026-12-04):** Fase 0 completada y verificada; Fases 1–7 implementadas; Fase 8 parcial
+  (lint/build, matriz de permisos y documentación de despliegue listos; falta QA manual por rol).
+  Se completaron la alineación visual con RRHH, el perfil propio, la consistencia de estados de
+  solicitudes, la agrupación por expediente y la página 404. Ver §15.
 
 ---
 
@@ -98,7 +99,7 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 
 | Método | Ruta | Roles |
 |---|---|---|
-| GET | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL |
+| GET | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
 | POST | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL |
 | PUT | `/api/users/:id` | DIRECTOR, JEFE_DIVISION_GENERAL |
 | PUT | `/api/users/:id/password` | DIRECTOR, JEFE_DIVISION_GENERAL |
@@ -135,6 +136,8 @@ Reglas adicionales:
   pero la UI no lo expone; la creación real se hace por `/api/users`.
 - El backend aplica la matriz con el middleware `authorize(...roles)`; el frontend replica la
   matriz en `src/utils/permissions.js` para menú, rutas y botones.
+- La matriz del backend vive en `server/src/config/permissions.js` y una prueba automatizada la
+  compara contra `client/src/utils/permissions.js` para evitar desalineaciones.
 
 ## 6. Estructura del cliente
 
@@ -263,7 +266,9 @@ todas las notificaciones de SIGEA.
   - 1.ª ratificación → número 1, detalle RATIFICADA.
   - 2.ª ratificación → número 2, detalle RATIFICADA.
   - 3.ª intento → no crea registro, detalle DERIVADA y mensaje informativo.
-- Mostrar historial de respuestas y ratificaciones del detalle.
+- Mostrar historial de respuestas y ratificaciones del detalle (texto, fecha y número).
+- El estado de la solicitud se recalcula como agregado de sus detalles: EN_ESPERA/VENCIDA,
+  RESPONDIDA, RATIFICADA o DERIVADA.
 
 ### 7.6 Cédulas
 
@@ -332,14 +337,14 @@ todas las notificaciones de SIGEA.
 | Fase | Entregable | Días | Estado |
 |---|---|---|---|
 | 0 | Backend: `authorize`, usuarios, tipos, cédulas, equipo, filtros, tests y smoke | 3–4 | Completada y verificada |
-| 1 | Scaffold, assets Sneat, `helpFetch`, `AuthContext`, Login, layout, guard, 403/404 | 1.5 | Completada (404 pendiente) |
+| 1 | Scaffold, assets Sneat, `helpFetch`, `AuthContext`, Login, layout, guard, 403/404 | 1.5 | Completada |
 | 2 | Módulo Usuarios | 1.5 | Completada |
 | 3 | Módulo Entes | 1.5 | Completada |
 | 4 | Expedientes: listado, filtros, alta, detalle y equipo | 3 | Completada |
-| 5 | Solicitudes y ratificación | 3 | Completada (historial detallado pendiente) |
+| 5 | Solicitudes y ratificación | 3 | Completada (agrupación, historial y estados sincronizados) |
 | 6 | Cédulas | 1 | Completada |
-| 7 | Dashboard, alineación visual con RRHH, notificaciones, contraseña y perfil propio | 2 | Completada (responsive pendiente de revisión manual) |
-| 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial (lint/build en verde) |
+| 7 | Dashboard, alineación visual con RRHH, notificaciones, contraseña y perfil propio | 2 | Completada (ajustes responsive aplicados; validación visual final pendiente) |
+| 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial (lint/build, matriz y despliegue listos; QA manual pendiente) |
 | **Total** | | **~18–19 días** | |
 
 ### Checklist por fase
@@ -355,7 +360,7 @@ todas las notificaciones de SIGEA.
 - [x] Guards aplicados a rutas de escritura existentes.
 - [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
 - [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
-- [x] `npm test` del backend en verde (40/40), incluyendo schemas de contraseña y perfil propio.
+- [x] `npm test` del backend en verde (69/69), incluyendo schemas, matriz de permisos y estados de solicitud.
 
 **Fase 1 — Scaffold** ✅
 
@@ -364,7 +369,7 @@ todas las notificaciones de SIGEA.
 - [x] `vite.config.js` con `base: '/SIGEA/'` y proxy `/api/sigea`.
 - [x] ESLint de RRHH (8.57.1) copiado y `npm run lint` operativo.
 - [x] `AuthContext`, `helpFetch`, `permissions.js`, rutas, layout, login y 403.
-- [ ] Página 404 dedicada (hoy el wildcard redirige a `/`).
+- [x] Página 404 dedicada dentro del layout autenticado.
 
 **Fases 2–6 — Módulos**
 
@@ -381,15 +386,16 @@ todas las notificaciones de SIGEA.
 - [x] Sidebar con secciones y `Sistema → Configuración` (Mi perfil / Usuarios).
 - [x] Página “Mi perfil” con nombre editable para roles autorizados (`PUT /api/auth/profile`).
 - [x] `useResource` compartido por páginas de listado y detalle de expediente.
-- [ ] Responsive en menú y tablas (pendiente de revisión manual formal).
+- [x] Ajustes responsive para menú, cabeceras, tabs y tablas (validación visual final pendiente).
 - [x] Mensajes de sesión expirada y errores de red.
 
 **Fase 8 — QA y entrega**
 
 - [ ] Recorrido completo por cada rol de la matriz.
 - [x] `npm run lint` y `npm run build` sin errores; integración vía proxy verificada.
-- [ ] Configuración Nginx/PM2 documentada.
-- [ ] Build del cliente documentado en el README raíz.
+- [x] Configuración Nginx/PM2 documentada en README raíz y `modulos/SIGEA/README.md`.
+- [x] Build del cliente documentado en el README raíz.
+- [x] Matriz de permisos backend/frontend comparada automáticamente.
 
 ## 10. Criterios de aceptación
 
@@ -426,6 +432,8 @@ todas las notificaciones de SIGEA.
 | Abrir “Mi perfil” | Cualquier rol autenticado | Muestra cédula, rol, fecha de alta y acceso a contraseña |
 | Abrir campana de notificaciones | Cualquier rol autenticado | Muestra pendientes/vencidas y navega al expediente |
 | Usar menú lateral en móvil | Cualquier rol autenticado | Sidebar controlado por React con overlay y cierre al navegar |
+| Responder/ratificar solicitud | DIRECTOR | El listado agrupa por expediente, muestra el historial y actualiza el estado padre |
+| Abrir URL inexistente | Cualquier rol autenticado | Muestra la página 404 con enlace a Inicio |
 
 ## 12. Riesgos y mitigaciones
 
@@ -446,7 +454,7 @@ todas las notificaciones de SIGEA.
 cd modulos/SIGEA/server
 npm install
 npm run dev            # API en http://localhost:5005
-npm test               # pruebas de esquemas
+npm test               # schemas, permisos y estados
 
 # Frontend
 cd modulos/SIGEA/client
@@ -472,11 +480,10 @@ npm run startsigea     # cliente SIGEA
 
 ## 15. Estado de implementación y brechas
 
-### 15.1 Verificado (2026-12-02)
+### 15.1 Verificado (2026-12-04)
 
-- Backend: `npm test` 40/40 (incluye `changeOwnPasswordSchema` y `updateOwnProfileSchema`) y smoke
-  de integración 62/62 contra MySQL real.
-- Cliente: `npm run lint` sin errores y `npm run build` correcto (387 módulos).
+- Backend: `npm test` 69/69 (schemas, matriz de permisos y agregación de estados de solicitud).
+- Cliente: `npm run lint` sin errores y `npm run build` correcto (388 módulos).
 - Alineación visual con RRHH completada: `AuthWrapper`, `page-auth.css`, `Sidebar`, `Navbar`,
   `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
 - Sidebar con secciones y `Sistema → Configuración`; “Mi perfil” con edición de nombre por rol y
@@ -497,7 +504,8 @@ npm run startsigea     # cliente SIGEA
 | Contraseña propia | No prevista | Modal en navbar/perfil + `PUT /api/auth/password` |
 | Perfil propio | No previsto | `/configuracion/perfil`; nombre editable por 3 roles con `PUT /api/auth/profile` |
 | Menú lateral | Lista plana por rol | Secciones (`Operación`, `Catálogos`, `Sistema`) con `Configuración` colapsable |
-| Solicitudes | Listado agrupado por expediente | Lista plana con búsqueda y filtro `?auditId=` |
+| Solicitudes | Listado agrupado por expediente | Agrupación visual por expediente, búsqueda, historial y filtro `?auditId=` |
+| Estado de solicitud | Derivado de sus detalles | Se recalcula y persiste tras responder o ratificar |
 | Detalle de expediente | Edición de relaciones | Solo estado y fechas; equipo en pestaña propia |
 | Estilos | Propios del scaffold | Clases Sneat y `page-auth.css` de RRHH; sin scripts legados |
 | ESLint | 9 | 8.57.1 |
@@ -506,12 +514,10 @@ npm run startsigea     # cliente SIGEA
 
 | # | Brecha | Impacto | Acción propuesta |
 |---|---|---|---|
-| 1 | No hay página 404 dedicada | Bajo | Ruta `*` dentro del layout con página "No encontrado" y enlace a Inicio |
-| 2 | Solicitudes sin agrupación por expediente ni historial detallado de ratificaciones | Medio | Agrupar por expediente o fila expandible; mostrar número, fecha y autor de cada ratificación |
-| 3 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
-| 4 | Sin documentación de despliegue del cliente | Alto | Añadir Nginx (`/SIGEA/` y `/api/sigea/`), build y PM2 al README/arquitectura |
-| 5 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11, incluyendo contraseña y perfil propio |
-| 6 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
+| 1 | El historial no muestra el autor de respuestas/ratificaciones | Bajo | Si el MVP lo exige, agregar `userId` a `Respuesta` y `Ratificacion` con migración |
+| 2 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
+| 3 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11, incluyendo contraseña y perfil propio |
+| 4 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
 
 ### 15.4 Nota operativa
 

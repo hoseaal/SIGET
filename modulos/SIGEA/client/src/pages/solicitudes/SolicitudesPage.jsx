@@ -203,6 +203,19 @@ export default function SolicitudesPage () {
         rows={rows}
         searchPlaceholder="Buscar por expediente o ente"
         emptyMessage="No hay solicitudes registradas."
+        groupBy={(row) => row.auditoria?.id ?? 'sin-expediente'}
+        renderGroupHeader={(key, groupRows) => {
+          const auditoria = groupRows[0]?.auditoria
+
+          return (
+            <span className="d-inline-flex align-items-center gap-2">
+              <i className="bx bx-folder-open"></i>
+              <span className="fw-semibold">{auditoria?.auditNumber || 'Sin expediente'}</span>
+              <span className="text-muted">{auditoria?.ente?.name || ''}</span>
+              <span className="badge bg-label-primary">{groupRows.length}</span>
+            </span>
+          )
+        }}
       />
 
       <Modal show={Boolean(selected)} onHide={() => setSelected(null)} centered size="xl">
@@ -241,8 +254,24 @@ export default function SolicitudesPage () {
                           {detail.detailRequest}
                           {detail.respuestas?.length > 0 && (
                             <div className="small text-muted mt-1">
-                              <i className="bx bx-message-rounded-dots me-1"></i>
-                              {detail.respuestas.map((answer) => answer.responseText).join(' | ')}
+                              {detail.respuestas.map((answer) => (
+                                <div key={answer.id}>
+                                  <i className="bx bx-message-rounded-dots me-1"></i>
+                                  {answer.responseText}
+                                  <span className="ms-1">({formatDateTime(answer.createdAt)})</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {detail.ratificaciones?.length > 0 && (
+                            <div className="small text-muted mt-1">
+                              {detail.ratificaciones.map((ratificacion) => (
+                                <div key={ratificacion.id}>
+                                  <i className="bx bx-check-shield me-1"></i>
+                                  Ratificación {ratificacion.ratificationNumber}
+                                  <span className="ms-1">({formatDateTime(ratificacion.createdAt)})</span>
+                                </div>
+                              ))}
                             </div>
                           )}
                         </td>

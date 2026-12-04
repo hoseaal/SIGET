@@ -6,6 +6,7 @@ import {
 } from '../schemas/solicitud.schema.js';
 import { addBusinessDays } from './businessDays.service.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
+import { aggregateSolicitudStatus } from '../utils/solicitudStatus.js';
 
 async function findDetail(id) {
   const detail = await prisma.detalleSolicitud.findUnique({
@@ -18,6 +19,18 @@ async function findDetail(id) {
   }
 
   return detail;
+}
+
+async function syncSolicitudStatus(tx, solicitudId) {
+  const details = await tx.detalleSolicitud.findMany({
+    where: { idRequest: solicitudId },
+    select: { status: true },
+  });
+
+  await tx.solicitud.update({
+    where: { id: solicitudId },
+    data: { status: aggregateSolicitudStatus(details) },
+  });
 }
 
 export async function createSolicitud(input) {
@@ -72,18 +85,19 @@ export async function listSolicitudes(filters = {}) {
 
 export async function answerDetail(id, input) {
   const { responseText } = parseOrThrow(answerDetailSchema, input);
+  const detail = await findDetail(id);
 
-  await findDetail(id);
-
-  const [respuesta, detalle] = await prisma.$transaction([
-    prisma.respuesta.create({ data: { detailId: id, responseText } }),
-    prisma.detalleSolicitud.update({
+  return prisma.$transaction(async (tx) => {
+    const respuesta = await tx.respuesta.create({ data: { detailId: id, responseText } });
+    const detalle = await tx.detalleSolicitud.update({
       where: { id },
       data: { status: 'RESPONDIDA' },
-    }),
-  ]);
+    });
 
-  return { detalle, respuesta };
+    await syncSolicitudStatus(tx, detail.idRequest);
+
+    return { detalle, respuesta };
+  });
 }
 
 export async function ratifyDetail(id) {
@@ -91,9 +105,15 @@ export async function ratifyDetail(id) {
   const totalRatifications = detail.ratificaciones.length;
 
   if (totalRatifications >= 2) {
-    const detalle = await prisma.detalleSolicitud.update({
-      where: { id },
-      data: { status: 'DERIVADA' },
+    const detalle = await prisma.$transaction(async (tx) => {
+      const updated = await tx.detalleSolicitud.update({
+        where: { id },
+        data: { status: 'DERIVADA' },
+      });
+
+      await syncSolicitudStatus(tx, detail.idRequest);
+
+      return updated;
     });
 
     return {
@@ -119,6 +139,8 @@ export async function ratifyDetail(id) {
         where: { id },
         data: { status: 'RATIFICADA' },
       });
+
+      await syncSolicitudStatus(tx, detail.idRequest);
 
       return { ratificacion, detalle };
     });

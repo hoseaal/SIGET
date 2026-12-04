@@ -1,13 +1,9 @@
 import { Router } from 'express';
-import { UserRol } from '@prisma/client';
+import { PERMISSIONS } from '../config/permissions.js';
 import { changePassword, currentUser, login, register, updateProfile } from '../controllers/auth.controller.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 
-const canUpdateOwnProfile = authorize(
-  UserRol.DIRECTOR,
-  UserRol.JEFE_DIVISION_GENERAL,
-  UserRol.SUPERVISOR,
-);
+const canUpdateOwnProfile = authorize(...PERMISSIONS.profile.updateName);
 
 const router = Router();
 

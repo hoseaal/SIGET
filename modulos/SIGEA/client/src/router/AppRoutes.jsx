@@ -4,6 +4,7 @@ import DashboardLayout from '../layouts/DashboardLayout.jsx'
 import LoginPage from '../pages/authentication/LoginPage.jsx'
 import DashboardPage from '../pages/dashboard/DashboardPage.jsx'
 import ForbiddenPage from '../pages/authentication/ForbiddenPage.jsx'
+import NotFoundPage from '../pages/authentication/NotFoundPage.jsx'
 import UsuariosPage from '../pages/usuarios/UsuariosPage.jsx'
 import EntesPage from '../pages/entes/EntesPage.jsx'
 import ExpedientesPage from '../pages/expedientes/ExpedientesPage.jsx'
@@ -27,6 +28,7 @@ export default function AppRoutes () {
       >
         <Route index element={<DashboardPage />} />
         <Route path="403" element={<ForbiddenPage />} />
+        <Route path="*" element={<NotFoundPage />} />
         <Route path="configuracion" element={<Navigate to="/configuracion/perfil" replace />} />
         <Route path="configuracion/perfil" element={<PerfilPage />} />
         <Route
@@ -79,8 +81,6 @@ export default function AppRoutes () {
           }
         />
       </Route>
-
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

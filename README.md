@@ -50,12 +50,13 @@ cd SIGET
 
 Los scripts SQL se encuentran en la carpeta `BDA/`. Cada módulo tiene su propia base de datos y su propio archivo de importación.
 
-Conéctate a MySQL y crea las tres bases de datos:
+Conéctate a MySQL y crea las bases de datos de cada módulo:
 
 ```sql
 CREATE DATABASE dbsiget;
 CREATE DATABASE dbsigetrrhh-1;
 CREATE DATABASE control_informatica;
+CREATE DATABASE sigea_db;
 ```
 
 Luego importa cada script SQL en su base de datos correspondiente:
@@ -65,6 +66,10 @@ mysql -u root -p dbsiget < BDA/dbsiget.sql
 mysql -u root -p dbsigetrrhh-1 < BDA/dbsigetrrhh-1.sql
 mysql -u root -p control_informatica < BDA/control_informatica.sql
 ```
+
+SIGEA no usa un script SQL: sus tablas se crean con las migraciones de Prisma
+(`cd modulos/SIGEA/server && npm run db:deploy`) y la cuenta inicial con `npm run db:seed`.
+Consulta `modulos/SIGEA/README.md` para el detalle.
 
 (Introduce la contraseña de tu usuario root cuando se solicite.)
 
@@ -76,6 +81,7 @@ Crea los siguientes archivos:
 - `modulos/BienesMuebles/server/.env`
 - `modulos/RRHH/server/.env`
 - `modulos/Servicio_soporte/server/.env`
+- `modulos/SIGEA/server/.env`
 
 Con este contenido (ajusta `DB_PASSWORD`, `DB_NAME` y `PORT` según el módulo):
 
@@ -110,6 +116,19 @@ DB_PASSWORD=tu_contraseña
 DB_NAME=control_informatica
 PORT=5003
 JWT_SECRET=una_clave_secreta_muy_segura_de_al_menos_32_caracteres
+```
+
+#### Para SIGEA (`modulos/SIGEA/server/.env`):
+
+SIGEA usa Prisma y una cadena de conexión completa:
+
+```env
+DATABASE_URL="mysql://root:tu_contraseña@127.0.0.1:3306/sigea_db"
+JWT_SECRET=una_clave_secreta_muy_segura_de_al_menos_32_caracteres
+PORT=5005
+DIRECTOR_NAME=Director SIGEA
+DIRECTOR_CI=12345678
+DIRECTOR_PASSWORD=una_contraseña_de_al_menos_10_caracteres
 ```
 
 > **Importante:** Estos archivos contienen información sensible y **nunca deben subirse al repositorio** (ya están en `.gitignore`).
@@ -308,9 +327,10 @@ Crea los archivos `.env` en las carpetas `server/` de cada módulo con las crede
 
 ### 8. Importar las bases de datos
 
-Los scripts SQL están en `BDA/`. Importa cada uno a su base de datos:
+Los scripts SQL están en `BDA/`. Crea la base de SIGEA e importa cada script en su base:
 
 ```bash
+sudo mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS sigea_db;"
 sudo mysql -u root -p dbsiget < /var/www/SIGET/BDA/dbsiget.sql
 sudo mysql -u root -p dbsigetrrhh-1 < /var/www/SIGET/BDA/dbsigetrrhh-1.sql
 sudo mysql -u root -p control_informatica < /var/www/SIGET/BDA/control_informatica.sql
@@ -335,7 +355,21 @@ npm run build   # genera la carpeta dist/ con los archivos estáticos
 cd ../..
 ```
 
-Repite para los tres módulos.
+SIGEA necesita el CLI de Prisma para aplicar migraciones, por lo que se instala con
+dependencias de desarrollo y luego se puede podar:
+
+```bash
+cd /var/www/SIGET/modulos/SIGEA/server
+npm ci
+npm run db:deploy
+npm run db:seed    # opcional: crea la cuenta DIRECTOR inicial
+npm run db:generate
+npm prune --omit=dev
+
+cd ../client
+npm ci
+npm run build
+```
 
 ### 10. Iniciar los backends con PM2 (usando los nombres exactos)
 
@@ -348,6 +382,9 @@ pm2 start api-rest.js --name "api-rrrhh"
 
 cd /var/www/SIGET/modulos/Servicio_soporte/server
 pm2 start api-rest.js --name "api-soporte"
+
+cd /var/www/SIGET/modulos/SIGEA/server
+pm2 start src/index.js --name "api-sigea"
 ```
 
 Configura PM2 para que se inicie automáticamente al reiniciar el servidor:
@@ -439,6 +476,23 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
     }
+
+    # ==========================================
+    # 5. MÓDULO: SIGEA (AUDITORÍAS)
+    # ==========================================
+    location /SIGEA/ {
+        alias /var/www/SIGET/modulos/SIGEA/client/dist/;
+        index index.html;
+        try_files $uri $uri/ /SIGEA/index.html;
+    }
+
+    location /api/sigea/ {
+        proxy_pass http://127.0.0.1:5005/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 }
 ```
 
@@ -454,8 +508,8 @@ sudo systemctl restart nginx
 
 - Comprueba que los backends estén corriendo con `pm2 status` (deben aparecer como `online`).
 - Abre un navegador en la misma red y accede a `http://<IP_DEL_SERVIDOR>/`. Deberías ver la landing page.
-- Prueba cada módulo: `http://<IP>/BienesMuebles`, `http://<IP>/RRHH`, `http://<IP>/soporte`.
-- Verifica que las llamadas a la API funcionen (por ejemplo, desde el frontend o con `curl` a `http://<IP>/api/...`).
+- Prueba cada módulo: `http://<IP>/BienesMuebles`, `http://<IP>/RRHH`, `http://<IP>/soporte`, `http://<IP>/SIGEA/`.
+- Verifica que las llamadas a la API funcionen (por ejemplo, desde el frontend o con `curl` a `http://<IP>/api/...` y `http://<IP>/api/sigea/...`).
 
 ---
 

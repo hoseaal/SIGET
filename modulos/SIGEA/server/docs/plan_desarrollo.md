@@ -58,9 +58,12 @@ Prerrequisitos del cliente web SIGEA:
 - [x] Perfil propio: `PUT /api/auth/profile` (nombre solo DIRECTOR, JEFE_DIVISION_GENERAL y
   SUPERVISOR) y `PUT /api/auth/password` para cualquier usuario autenticado.
 - [x] `GET /api/users` habilitado también para SUPERVISOR en modo lectura.
-- [x] Pruebas de esquemas actualizadas (`npm test`: 40/40).
+- [x] Matriz de permisos centralizada en `src/config/permissions.js` y comparada con el frontend
+  mediante prueba automatizada.
+- [x] Estado de `Solicitud` recalculado como agregado de sus detalles al responder o ratificar.
+- [x] Pruebas actualizadas (`npm test`: 69/69), incluyendo schemas, permisos y estados.
 - [x] Smoke de integración actualizado con login DIRECTOR y casos 403 (62/62).
-- [x] `docs/arquitectura.md` y `docs/agent.md` actualizados.
+- [x] `docs/arquitectura.md`, `docs/agent.md` y `README` raíz actualizados.
 
 ## Fases futuras
-- [ ] Fase 1 a 8 del frontend: ver `modulos/SIGEA/client/docs/plan_frontend.md`.
+- [ ] Fase 8 del frontend: QA manual por rol; ver `modulos/SIGEA/client/docs/plan_frontend.md`.

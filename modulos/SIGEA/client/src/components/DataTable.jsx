@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import EmptyState from './EmptyState.jsx'
 
 export default function DataTable ({
@@ -9,6 +9,8 @@ export default function DataTable ({
   searchable = true,
   searchPlaceholder = 'Buscar...',
   pageSize = 8,
+  groupBy,
+  renderGroupHeader,
 }) {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
@@ -27,6 +29,25 @@ export default function DataTable ({
   const currentPage = Math.min(page, totalPages)
   const start = (currentPage - 1) * pageSize
   const visibleRows = filtered.slice(start, start + pageSize)
+
+  const visibleGroups = useMemo(() => {
+    if (!groupBy) return null
+
+    const groups = []
+    const index = new Map()
+
+    for (const row of visibleRows) {
+      const key = groupBy(row)
+      if (!index.has(key)) {
+        const group = { key, rows: [] }
+        index.set(key, group)
+        groups.push(group)
+      }
+      index.get(key).rows.push(row)
+    }
+
+    return groups
+  }, [groupBy, visibleRows])
 
   return (
     <div className="card">
@@ -67,15 +88,36 @@ export default function DataTable ({
                 </td>
               </tr>
             )}
-            {visibleRows.map((row) => (
-              <tr key={row[rowKey]}>
-                {columns.map((column) => (
-                  <td key={column.header} className={column.className}>
-                    {column.render ? column.render(row) : row[column.key]}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            {groupBy && visibleGroups
+              ? visibleGroups.map((group) => (
+                <Fragment key={group.key}>
+                  <tr className="table-group-row">
+                    <td colSpan={columns.length}>
+                      {renderGroupHeader
+                        ? renderGroupHeader(group.key, group.rows)
+                        : group.key}
+                    </td>
+                  </tr>
+                  {group.rows.map((row) => (
+                    <tr key={row[rowKey]}>
+                      {columns.map((column) => (
+                        <td key={column.header} className={column.className}>
+                          {column.render ? column.render(row) : row[column.key]}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </Fragment>
+              ))
+              : visibleRows.map((row) => (
+                <tr key={row[rowKey]}>
+                  {columns.map((column) => (
+                    <td key={column.header} className={column.className}>
+                      {column.render ? column.render(row) : row[column.key]}
+                    </td>
+                  ))}
+                </tr>
+              ))}
           </tbody>
         </table>
       </div>

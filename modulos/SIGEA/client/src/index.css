@@ -106,6 +106,15 @@
   background: #fcfcfd;
 }
 
+.table-group-row td {
+  background: #f5f5f9;
+  color: #566a7f;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-top: 1px solid #d9dee3;
+  border-bottom: 1px solid #d9dee3;
+}
+
 /* Estados vacíos ---------------------------------------------------------- */
 .empty-state {
   text-align: center;
@@ -153,4 +162,39 @@
 /* Inputs de fecha en línea ------------------------------------------------ */
 .form-control[type='date'] {
   min-height: 38px;
+}
+
+/* Ajustes móviles --------------------------------------------------------- */
+@media (max-width: 767.98px) {
+  .page-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .page-head > .d-flex {
+    width: 100%;
+  }
+
+  .page-head .btn {
+    flex: 1 1 auto;
+  }
+
+  .card-cet .card-header-cet {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+
+  .nav-pills .nav-link {
+    white-space: nowrap;
+  }
+
+  .kpi-value {
+    font-size: 1.35rem;
+  }
 }

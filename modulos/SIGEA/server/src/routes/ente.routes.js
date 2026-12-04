@@ -1,18 +1,12 @@
 import { Router } from 'express';
-import { UserRol } from '@prisma/client';
 import { createEnte, deleteEnte, listEntes, updateEnte } from '../controllers/ente.controller.js';
+import { PERMISSIONS } from '../config/permissions.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-const canWrite = authorize(
-  UserRol.DIRECTOR,
-  UserRol.JEFE_DIVISION_GENERAL,
-  UserRol.SUPERVISOR,
-  UserRol.ANALISTA_ADMINISTRATIVO,
-);
-
-const canDelete = authorize(UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL);
+const canWrite = authorize(...PERMISSIONS.entes.create);
+const canDelete = authorize(...PERMISSIONS.entes.delete);
 
 router.use(authenticate);
 

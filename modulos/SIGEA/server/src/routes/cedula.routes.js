@@ -1,29 +1,17 @@
 import { Router } from 'express';
-import { UserRol } from '@prisma/client';
 import {
   createCedula,
   deleteCedula,
   listCedulas,
   updateCedula,
 } from '../controllers/cedula.controller.js';
+import { PERMISSIONS } from '../config/permissions.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-const canWrite = authorize(
-  UserRol.DIRECTOR,
-  UserRol.JEFE_DIVISION_GENERAL,
-  UserRol.SUPERVISOR,
-  UserRol.ABOGADO,
-  UserRol.ANALISTA_ADMINISTRATIVO,
-  UserRol.AUDITOR,
-);
-
-const canDelete = authorize(
-  UserRol.DIRECTOR,
-  UserRol.JEFE_DIVISION_GENERAL,
-  UserRol.SUPERVISOR,
-);
+const canWrite = authorize(...PERMISSIONS.cedulas.create);
+const canDelete = authorize(...PERMISSIONS.cedulas.delete);
 
 router.use(authenticate);
 

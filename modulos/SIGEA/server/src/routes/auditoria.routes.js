@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { UserRol } from '@prisma/client';
 import {
   addTeamMember,
   createAuditoria,
@@ -9,26 +8,14 @@ import {
   removeTeamMember,
   updateAuditoria,
 } from '../controllers/auditoria.controller.js';
+import { PERMISSIONS } from '../config/permissions.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-const canWrite = authorize(
-  UserRol.DIRECTOR,
-  UserRol.JEFE_DIVISION_GENERAL,
-  UserRol.SUPERVISOR,
-  UserRol.ABOGADO,
-  UserRol.ANALISTA_ADMINISTRATIVO,
-  UserRol.AUDITOR,
-);
-
-const canDelete = authorize(UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL);
-
-const canManageTeam = authorize(
-  UserRol.DIRECTOR,
-  UserRol.JEFE_DIVISION_GENERAL,
-  UserRol.SUPERVISOR,
-);
+const canWrite = authorize(...PERMISSIONS.expedientes.create);
+const canDelete = authorize(...PERMISSIONS.expedientes.delete);
+const canManageTeam = authorize(...PERMISSIONS.expedientes.team);
 
 router.use(authenticate);
 

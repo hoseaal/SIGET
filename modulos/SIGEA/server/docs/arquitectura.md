@@ -56,6 +56,10 @@ contraseñas y JWT está en `src/services/auth.service.js`. El middleware de ses
 
 (V=ver, C=crear, E=editar, X=eliminar, R=responder, T=ratificar)
 
+La matriz vive en `src/config/permissions.js` y las rutas usan `authorize(...PERMISSIONS.modulo.accion)`.
+Una prueba en `src/config/permissions.test.js` compara esa matriz con la del cliente
+(`client/src/utils/permissions.js`) para detectar desalineaciones.
+
 ### Usuarios
 
 `src/schemas/user.schema.js` reutiliza `ciSchema`, `passwordSchema` y `userRolSchema` de
@@ -101,7 +105,10 @@ día por día saltando sábados y domingos; el día de emisión no se cuenta. La
 fecha de vencimiento a cada detalle. `GET` incluye la auditoría (con ente y tipo), los detalles, sus
 respuestas y ratificaciones. Responder crea la `Respuesta` y marca el detalle como `RESPONDIDA` en una
 transacción. Ratificar crea las ratificaciones 1 y 2 (detalle `RATIFICADA`); al intentar una tercera,
-el detalle pasa a `DERIVADA` sin crear un registro nuevo.
+el detalle pasa a `DERIVADA` sin crear un registro nuevo. En ambas operaciones,
+`src/utils/solicitudStatus.js` recalcula y persiste el estado agregado de la `Solicitud`: todos los
+detalles vencidos → `VENCIDA`; pendientes o vencidos → `EN_ESPERA`; todos derivados → `DERIVADA`;
+algún respondido → `RESPONDIDA`; en otro caso → `RATIFICADA`.
 
 Los controladores son delgados: validan el ID de ruta con `parsePositiveInteger`, verifican el cuerpo
 con `isRecord` y delegan la validación Zod (`parseOrThrow`) y la lógica en los servicios.

@@ -6,19 +6,19 @@ import {
   listUsers,
   updateUser,
 } from '../controllers/user.controller.js';
+import { PERMISSIONS } from '../config/permissions.js';
 import { authenticate, authorize } from '../middleware/auth.middleware.js';
-import { UserRol } from '@prisma/client';
 
 const router = Router();
 
-const canManage = authorize(UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL);
+const canManage = authorize(...PERMISSIONS.users.create);
 
 router.use(authenticate);
 
-router.get('/', authorize(UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL, UserRol.SUPERVISOR), listUsers);
+router.get('/', authorize(...PERMISSIONS.users.view), listUsers);
 router.post('/', canManage, createUser);
 router.put('/:id', canManage, updateUser);
 router.put('/:id/password', canManage, changeUserPassword);
-router.delete('/:id', authorize(UserRol.DIRECTOR), deleteUser);
+router.delete('/:id', authorize(...PERMISSIONS.users.delete), deleteUser);
 
 export default router;
