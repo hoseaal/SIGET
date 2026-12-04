@@ -1,19 +1,53 @@
+import { Fragment, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
-import { visibleNavItems } from '../utils/permissions.js'
+import { visibleNavSections } from '../utils/permissions.js'
 
 const logoContraloria = `${import.meta.env.BASE_URL}assets/img/logo-contraloria-home2.png`
 
+function isItemActive (item, pathname) {
+  if (item.children) return item.children.some((child) => isItemActive(child, pathname))
+  if (!item.to) return false
+  return item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`)
+}
+
 function MenuItem ({ item, onNavigate }) {
-  const location = useLocation()
-  const isActive = item.end
-    ? location.pathname === item.to
-    : location.pathname.startsWith(item.to)
+  const pathname = useLocation().pathname
+  const active = isItemActive(item, pathname)
+  const [open, setOpen] = useState(active)
+
+  useEffect(() => {
+    if (active) setOpen(true)
+  }, [active])
+
+  if (item.children) {
+    return (
+      <li className={`menu-item ${active ? 'active' : ''} ${open ? 'open' : ''}`}>
+        <a
+          href="#"
+          className="menu-link menu-toggle"
+          aria-expanded={open}
+          onClick={(event) => {
+            event.preventDefault()
+            setOpen((current) => !current)
+          }}
+        >
+          <i className={`menu-icon tf-icons ${item.icon}`}></i>
+          <div>{item.label}</div>
+        </a>
+        <ul className="menu-sub">
+          {item.children.map((child) => (
+            <MenuItem key={child.to || child.label} item={child} onNavigate={onNavigate} />
+          ))}
+        </ul>
+      </li>
+    )
+  }
 
   return (
-    <li className={`menu-item ${isActive ? 'active' : ''}`}>
+    <li className={`menu-item ${active ? 'active' : ''}`}>
       <NavLink to={item.to} end={item.end} className="menu-link" onClick={onNavigate}>
-        <i className={`menu-icon tf-icons ${item.icon}`}></i>
+        {item.icon && <i className={`menu-icon tf-icons ${item.icon}`}></i>}
         <div>{item.label}</div>
       </NavLink>
     </li>
@@ -22,7 +56,7 @@ function MenuItem ({ item, onNavigate }) {
 
 export default function Sidebar ({ onClose }) {
   const { user } = useAuth()
-  const items = visibleNavItems(user?.rol)
+  const sections = visibleNavSections(user?.rol)
 
   return (
     <aside id="layout-menu" className="layout-menu menu-vertical menu bg-menu-theme">
@@ -48,11 +82,17 @@ export default function Sidebar ({ onClose }) {
       <div className="menu-inner-shadow"></div>
 
       <ul className="menu-inner py-1">
-        <li className="menu-header small text-uppercase">
-          <span className="menu-header-text">Operación</span>
-        </li>
-        {items.map((item) => (
-          <MenuItem key={item.to} item={item} onNavigate={onClose} />
+        {sections.map((section) => (
+          <Fragment key={section.header || 'main'}>
+            {section.header && (
+              <li className="menu-header small text-uppercase">
+                <span className="menu-header-text">{section.header}</span>
+              </li>
+            )}
+            {section.items.map((item) => (
+              <MenuItem key={item.to || item.label} item={item} onNavigate={onClose} />
+            ))}
+          </Fragment>
         ))}
       </ul>
     </aside>

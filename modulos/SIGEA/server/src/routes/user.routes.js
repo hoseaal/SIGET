@@ -15,7 +15,7 @@ const canManage = authorize(UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL);
 
 router.use(authenticate);
 
-router.get('/', canManage, listUsers);
+router.get('/', authorize(UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL, UserRol.SUPERVISOR), listUsers);
 router.post('/', canManage, createUser);
 router.put('/:id', canManage, updateUser);
 router.put('/:id/password', canManage, changeUserPassword);

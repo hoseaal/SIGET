@@ -10,6 +10,7 @@ import ExpedientesPage from '../pages/expedientes/ExpedientesPage.jsx'
 import ExpedienteDetallePage from '../pages/expedientes/ExpedienteDetallePage.jsx'
 import SolicitudesPage from '../pages/solicitudes/SolicitudesPage.jsx'
 import CedulasPage from '../pages/cedulas/CedulasPage.jsx'
+import PerfilPage from '../pages/configuracion/PerfilPage.jsx'
 import { rolesFor } from '../utils/permissions.js'
 
 export default function AppRoutes () {
@@ -26,14 +27,17 @@ export default function AppRoutes () {
       >
         <Route index element={<DashboardPage />} />
         <Route path="403" element={<ForbiddenPage />} />
+        <Route path="configuracion" element={<Navigate to="/configuracion/perfil" replace />} />
+        <Route path="configuracion/perfil" element={<PerfilPage />} />
         <Route
-          path="usuarios"
+          path="configuracion/usuarios"
           element={
             <ProtectedRoute allowedRoles={rolesFor('users', 'view')}>
               <UsuariosPage />
             </ProtectedRoute>
           }
         />
+        <Route path="usuarios" element={<Navigate to="/configuracion/usuarios" replace />} />
         <Route
           path="entes"
           element={

@@ -1,5 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { currentUser, login as loginRequest } from '../api/auth.js'
+import {
+  currentUser,
+  login as loginRequest,
+  updateOwnProfile as updateOwnProfileRequest,
+} from '../api/auth.js'
 import { clearToken, getToken, onUnauthorized, setToken } from '../utils/helpFetch.js'
 import { canAccess } from '../utils/permissions.js'
 
@@ -45,11 +49,17 @@ export function AuthProvider ({ children }) {
     setUser(null)
   }
 
+  const updateProfile = async (name) => {
+    const data = await updateOwnProfileRequest(name)
+    setUser(data.user)
+    return data.user
+  }
+
   const hasRole = (...roles) => Boolean(user && roles.includes(user.rol))
   const can = (module, action) => canAccess(user?.rol, module, action)
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, refresh, hasRole, can }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refresh, updateProfile, hasRole, can }}>
       {children}
     </AuthContext.Provider>
   )

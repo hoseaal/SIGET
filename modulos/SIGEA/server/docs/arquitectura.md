@@ -12,7 +12,11 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | POST | `/api/auth/register` | Público; asigna siempre el rol `ASISTENTE_ADMINISTRATIVO` |
 | POST | `/api/auth/login` | Público |
 | GET | `/api/auth/me` | Requiere un encabezado Authorization con el esquema Bearer y el token |
-| GET/POST/PUT/DELETE | `/api/users` | DIRECTOR y JEFE_DIVISION_GENERAL (DELETE solo DIRECTOR) |
+| PUT | `/api/auth/profile` | Token + DIRECTOR, JEFE_DIVISION_GENERAL o SUPERVISOR; actualiza solo el nombre propio |
+| PUT | `/api/auth/password` | Cualquier usuario autenticado; valida la contraseña actual |
+| GET | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR |
+| POST/PUT | `/api/users` | DIRECTOR y JEFE_DIVISION_GENERAL |
+| DELETE | `/api/users/:id` | DIRECTOR |
 | PUT | `/api/users/:id/password` | DIRECTOR y JEFE_DIVISION_GENERAL |
 | POST | `/api/entes` | Token + rol con permiso de escritura |
 | GET | `/api/entes` | Requiere token |

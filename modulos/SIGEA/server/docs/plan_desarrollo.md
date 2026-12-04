@@ -55,7 +55,10 @@ Prerrequisitos del cliente web SIGEA:
 - [x] Equipo: `GET/POST/DELETE /api/auditorias/:id/team`.
 - [x] Filtros en auditorías (`status`, `entityId`, `typeId`) y solicitudes (`auditId`, `status`).
 - [x] Guards por rol aplicados a entes, auditorías, solicitudes, cédulas, tipos y usuarios.
-- [x] Pruebas de esquemas actualizadas (`npm test`: 38/38).
+- [x] Perfil propio: `PUT /api/auth/profile` (nombre solo DIRECTOR, JEFE_DIVISION_GENERAL y
+  SUPERVISOR) y `PUT /api/auth/password` para cualquier usuario autenticado.
+- [x] `GET /api/users` habilitado también para SUPERVISOR en modo lectura.
+- [x] Pruebas de esquemas actualizadas (`npm test`: 40/40).
 - [x] Smoke de integración actualizado con login DIRECTOR y casos 403 (62/62).
 - [x] `docs/arquitectura.md` y `docs/agent.md` actualizados.
 

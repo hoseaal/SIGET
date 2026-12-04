@@ -4,6 +4,7 @@ import {
   changeOwnPasswordSchema,
   changePasswordSchema,
   createUserSchema,
+  updateOwnProfileSchema,
   updateUserSchema,
 } from '../schemas/user.schema.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
@@ -64,6 +65,20 @@ export async function updateUser(id, input) {
   if (Object.keys(data).length === 0) {
     throw new HttpError(400, 'Debe indicar al menos un campo para actualizar.');
   }
+
+  try {
+    return await prisma.usuario.update({
+      where: { id },
+      data,
+      select: userSelect,
+    });
+  } catch (error) {
+    throw mapUserError(error);
+  }
+}
+
+export async function updateOwnProfile(id, input) {
+  const data = parseOrThrow(updateOwnProfileSchema, input);
 
   try {
     return await prisma.usuario.update({

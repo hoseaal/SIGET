@@ -68,6 +68,8 @@ El backend SIGEA usa **Bearer token** (no cookies), a diferencia de RRHH/Bienes/
 - Al arrancar, `AuthContext` llama a `GET /api/auth/me` para restaurar el usuario.
 - `PUT /api/auth/password` permite a cualquier usuario autenticado cambiar su propia contraseña
   validando primero la contraseña actual.
+- `PUT /api/auth/profile` permite editar el nombre propio solo a DIRECTOR, JEFE_DIVISION_GENERAL
+  y SUPERVISOR. El resto de roles mantiene el nombre en solo lectura.
 
 ### 4.2 Namespace de la API
 
@@ -84,6 +86,7 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 |---|---|---|
 | POST | `/api/auth/login` | Login |
 | GET | `/api/auth/me` | Restaurar sesión |
+| PUT | `/api/auth/profile` | Edición del nombre propio (roles autorizados) |
 | PUT | `/api/auth/password` | Cambio de contraseña del propio usuario |
 | GET/POST/PUT/DELETE | `/api/entes` | Módulo Entes |
 | GET/POST/PUT/DELETE | `/api/auditorias` | Módulo Expedientes |
@@ -179,7 +182,7 @@ modulos/SIGEA/client/
     │   └── Loading.jsx
     ├── utils/
     │   ├── helpFetch.js
-    │   ├── permissions.js
+    │   ├── permissions.js         # matriz + NAV_SECTIONS
     │   ├── format.js
     │   └── greeting.js
     └── pages/
@@ -188,6 +191,7 @@ modulos/SIGEA/client/
         ├── authentication/page-auth.css
         ├── authentication/ForbiddenPage.jsx
         ├── dashboard/DashboardPage.jsx
+        ├── configuracion/PerfilPage.jsx
         ├── usuarios/UsuariosPage.jsx
         ├── entes/EntesPage.jsx
         ├── expedientes/ExpedientesPage.jsx
@@ -209,21 +213,29 @@ todas las notificaciones de SIGEA.
 
 - Login con cédula y contraseña usando `AuthWrapper` y `page-auth.css` copiados del cliente RRHH;
   errores del backend se muestran en `Alert` dentro del formulario.
-- Menú lateral filtrado por rol: Inicio, Usuarios, Entes, Expedientes, Solicitudes, Cédulas.
-- Navbar con saludo, campana de notificaciones, avatar, menú de usuario, cambio de contraseña y
-  cierre de sesión; en móvil el menú lateral se controla desde React.
+- Menú lateral data-driven con secciones y submenús filtrados por rol:
+  - **Operación:** Expedientes, Solicitudes, Cédulas.
+  - **Catálogos:** Entes.
+  - **Sistema → Configuración:** Mi perfil y Usuarios (este último solo con `users:view`).
+  - `Configuración` es un padre colapsable; se abre automáticamente si una de sus opciones está activa.
+- Navbar con saludo, campana de notificaciones, avatar, menú de usuario, “Mi perfil”, cambio de
+  contraseña y cierre de sesión; en móvil el menú lateral se controla desde React.
 - Las notificaciones se calculan cada 60 s desde `GET /api/solicitudes`, se pausan con la pestaña
   oculta y se refrescan al crear, responder o ratificar una solicitud.
-- Cualquier usuario autenticado puede cambiar su propia contraseña desde el menú de usuario;
-  el endpoint valida la contraseña actual (`PUT /api/auth/password`).
+- Cualquier usuario autenticado puede cambiar su propia contraseña desde el menú de usuario o desde
+  “Mi perfil”; el endpoint valida la contraseña actual (`PUT /api/auth/password`).
 - Rutas protegidas por `allowedRoles`; acceso directo no permitido → página 403.
 
 ### 7.2 Usuarios
 
+- Ruta `/configuracion/usuarios`; `/usuarios` redirige a la nueva ruta.
 - Tabla: nombre, cédula, rol, fecha de creación, auditorías asignadas.
 - Alta/edición en modal: nombre, cédula, rol, contraseña (solo alta).
 - Cambio de contraseña de otro usuario en modal aparte (`PUT /api/users/:id/password`, permiso
-  `users:update`); el cambio de la propia contraseña está disponible para todos en la navbar.
+  `users:update`); el cambio de la propia contraseña está disponible para todos en “Mi perfil” y en
+  la navbar.
+- El nombre propio se edita desde “Mi perfil” con `PUT /api/auth/profile`, sin pasar por la gestión
+  administrativa de usuarios.
 - Eliminar con confirmación; si tiene auditorías asignadas se muestra el 409 del backend.
 
 ### 7.3 Entes
@@ -267,6 +279,18 @@ todas las notificaciones de SIGEA.
 - Tabla de próximos vencimientos y listados recientes con el mismo estilo Sneat del resto.
 - Los cálculos se hacen en cliente a partir de los listados del MVP.
 
+### 7.8 Mi perfil
+
+- Ruta `/configuracion/perfil`, accesible a cualquier usuario autenticado.
+- Tarjeta **Datos personales:** muestra cédula, rol y fecha de alta; el nombre se puede editar solo
+  si el rol es DIRECTOR, JEFE_DIVISION_GENERAL o SUPERVISOR. Para el resto el campo queda en solo
+  lectura con nota explicativa.
+- Tarjeta **Seguridad:** botón “Cambiar contraseña” que reutiliza `ChangePasswordModal` y
+  `PUT /api/auth/password`.
+- El guardado del nombre usa `PUT /api/auth/profile` y actualiza el usuario en `AuthContext`, por lo
+  que el saludo de la navbar y el avatar reflejan el cambio al instante.
+- No incluye carga de foto/avatar ni edición de cédula o rol en esta iteración.
+
 ## 8. Flujos clave
 
 ### 8.1 Login
@@ -296,6 +320,13 @@ todas las notificaciones de SIGEA.
 3. `PUT /api/auth/password` valida la actual con `bcrypt.compare`; si no coincide responde 400.
 4. Al guardar, mostrar toast de éxito y cerrar el modal sin cerrar la sesión.
 
+### 8.5 Editar el nombre propio
+
+1. Entrar por “Mi perfil” (menú de usuario o `Sistema → Configuración`).
+2. Si el rol está autorizado, editar el nombre y guardar; si no, el campo aparece deshabilitado.
+3. `PUT /api/auth/profile` valida el nombre con Zod y actualiza solo `name`.
+4. El frontend reemplaza el usuario en `AuthContext`; navbar y avatar se actualizan sin recargar.
+
 ## 9. Fases, entregables y estimación
 
 | Fase | Entregable | Días | Estado |
@@ -307,7 +338,7 @@ todas las notificaciones de SIGEA.
 | 4 | Expedientes: listado, filtros, alta, detalle y equipo | 3 | Completada |
 | 5 | Solicitudes y ratificación | 3 | Completada (historial detallado pendiente) |
 | 6 | Cédulas | 1 | Completada |
-| 7 | Dashboard, alineación visual con RRHH, notificaciones y contraseña propia | 2 | Completada (responsive pendiente de revisión manual) |
+| 7 | Dashboard, alineación visual con RRHH, notificaciones, contraseña y perfil propio | 2 | Completada (responsive pendiente de revisión manual) |
 | 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial (lint/build en verde) |
 | **Total** | | **~18–19 días** | |
 
@@ -324,7 +355,7 @@ todas las notificaciones de SIGEA.
 - [x] Guards aplicados a rutas de escritura existentes.
 - [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
 - [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
-- [x] `npm test` del backend en verde (39/39), incluyendo el schema de cambio de contraseña propia.
+- [x] `npm test` del backend en verde (40/40), incluyendo schemas de contraseña y perfil propio.
 
 **Fase 1 — Scaffold** ✅
 
@@ -347,6 +378,8 @@ todas las notificaciones de SIGEA.
 - [x] Layout alineado con RRHH: `AuthWrapper`, `Sidebar`, `Navbar`, `Footer`, avatar y campana.
 - [x] Campana de notificaciones con polling de 60 s y refresco tras acciones.
 - [x] Cambio de contraseña propia para todos los roles (`PUT /api/auth/password`).
+- [x] Sidebar con secciones y `Sistema → Configuración` (Mi perfil / Usuarios).
+- [x] Página “Mi perfil” con nombre editable para roles autorizados (`PUT /api/auth/profile`).
 - [x] `useResource` compartido por páginas de listado y detalle de expediente.
 - [ ] Responsive en menú y tablas (pendiente de revisión manual formal).
 - [x] Mensajes de sesión expirada y errores de red.
@@ -367,15 +400,18 @@ todas las notificaciones de SIGEA.
 5. Flujo completo: ente → expediente → solicitud → respuesta → ratificación 1/2 → derivación.
 6. Eliminaciones con dependencias muestran el mensaje 409 correspondiente.
 7. Campana de notificaciones y cambio de contraseña propia disponibles para todos los roles.
-8. `npm run lint`, `npm run build` y el smoke de integración en verde.
-9. Documentación del plan y del backend actualizada.
+8. “Mi perfil” disponible para todos; el nombre solo es editable por DIRECTOR,
+   JEFE_DIVISION_GENERAL y SUPERVISOR, y el backend rechaza al resto con 403.
+9. `npm run lint`, `npm run build` y el smoke de integración en verde.
+10. Documentación del plan y del backend actualizada.
 
 ## 11. Pruebas manuales por rol
 
 | Escenario | Rol | Resultado esperado |
 |---|---|---|
 | Gestionar usuarios | DIRECTOR | Ve el módulo y puede crear/editar/eliminar |
-| Intentar gestionar usuarios | SUPERVISOR | No ve el menú; URL directa → 403 |
+| Ver usuarios | SUPERVISOR | Ve el módulo en solo lectura (sin alta/edición/eliminar) |
+| Intentar gestionar usuarios | ANALISTA | No ve el menú; URL directa → 403 |
 | Crear ente | ANALISTA | Permitido |
 | Eliminar ente con expedientes | DIRECTOR | 409 con mensaje claro |
 | Crear expediente | ABOGADO | Permitido |
@@ -385,6 +421,9 @@ todas las notificaciones de SIGEA.
 | Crear cédula | AUDITOR | Permitido |
 | Eliminar cédula | ANALISTA | Botón oculto / 403 |
 | Cambiar contraseña propia | Cualquier rol autenticado | Modal valida la actual y muestra toast de éxito |
+| Editar nombre propio | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR | Guarda con `PUT /api/auth/profile` y actualiza navbar |
+| Editar nombre propio | ABOGADO, ANALISTA, AUDITOR, ASISTENTE, AUXILIAR | Campo en solo lectura; intento directo a la API → 403 |
+| Abrir “Mi perfil” | Cualquier rol autenticado | Muestra cédula, rol, fecha de alta y acceso a contraseña |
 | Abrir campana de notificaciones | Cualquier rol autenticado | Muestra pendientes/vencidas y navega al expediente |
 | Usar menú lateral en móvil | Cualquier rol autenticado | Sidebar controlado por React con overlay y cierre al navegar |
 
@@ -435,11 +474,14 @@ npm run startsigea     # cliente SIGEA
 
 ### 15.1 Verificado (2026-12-02)
 
-- Backend: `npm test` 39/39 (incluye `changeOwnPasswordSchema`) y smoke de integración 62/62
-  contra MySQL real.
-- Cliente: `npm run lint` sin errores y `npm run build` correcto (386 módulos).
+- Backend: `npm test` 40/40 (incluye `changeOwnPasswordSchema` y `updateOwnProfileSchema`) y smoke
+  de integración 62/62 contra MySQL real.
+- Cliente: `npm run lint` sin errores y `npm run build` correcto (387 módulos).
 - Alineación visual con RRHH completada: `AuthWrapper`, `page-auth.css`, `Sidebar`, `Navbar`,
   `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
+- Sidebar con secciones y `Sistema → Configuración`; “Mi perfil” con edición de nombre por rol y
+  cambio de contraseña; “Usuarios” movido a `/configuracion/usuarios` con redirección desde
+  `/usuarios`.
 - Integración real mediante Vite (5175) y proxy: login DIRECTOR, listados, CRUD de cédulas y
   alta/baja de equipo.
 - Datos y procesos de prueba limpiados tras la verificación.
@@ -452,7 +494,9 @@ npm run startsigea     # cliente SIGEA
 | Permisos en UI | `RoleGate` | `can(...)` de `AuthContext` |
 | Carga de datos | `hooks/useResource.js` | `useResource` compartido en listados y detalle |
 | Notificaciones | Campana con datos | `NotificationContext` con polling de 60 s sobre solicitudes |
-| Contraseña propia | No prevista | Modal en navbar + `PUT /api/auth/password` |
+| Contraseña propia | No prevista | Modal en navbar/perfil + `PUT /api/auth/password` |
+| Perfil propio | No previsto | `/configuracion/perfil`; nombre editable por 3 roles con `PUT /api/auth/profile` |
+| Menú lateral | Lista plana por rol | Secciones (`Operación`, `Catálogos`, `Sistema`) con `Configuración` colapsable |
 | Solicitudes | Listado agrupado por expediente | Lista plana con búsqueda y filtro `?auditId=` |
 | Detalle de expediente | Edición de relaciones | Solo estado y fechas; equipo en pestaña propia |
 | Estilos | Propios del scaffold | Clases Sneat y `page-auth.css` de RRHH; sin scripts legados |
@@ -466,7 +510,7 @@ npm run startsigea     # cliente SIGEA
 | 2 | Solicitudes sin agrupación por expediente ni historial detallado de ratificaciones | Medio | Agrupar por expediente o fila expandible; mostrar número, fecha y autor de cada ratificación |
 | 3 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
 | 4 | Sin documentación de despliegue del cliente | Alto | Añadir Nginx (`/SIGEA/` y `/api/sigea/`), build y PM2 al README/arquitectura |
-| 5 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11, incluyendo cambio de contraseña propia |
+| 5 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11, incluyendo contraseña y perfil propio |
 | 6 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
 
 ### 15.4 Nota operativa
@@ -477,5 +521,5 @@ destino queda pendiente de decisión.
 
 ### 15.5 Fuera de alcance (sin cambios)
 
-Carga/descarga de PDF, notificaciones por correo, reportes/exportación, recuperación de contraseña
-y bitácora de cambios.
+Carga/descarga de PDF, notificaciones por correo, reportes/exportación, recuperación de contraseña,
+bitácora de cambios y carga de foto/avatar de perfil.

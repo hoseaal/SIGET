@@ -48,7 +48,7 @@ export async function loginUser(input) {
 
   return {
     token: createToken(user, secret),
-    user: { id: user.id, name: user.name, ci: user.ci, rol: user.rol },
+    user: { id: user.id, name: user.name, ci: user.ci, rol: user.rol, createdAt: user.createdAt },
   };
 }
 

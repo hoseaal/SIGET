@@ -25,6 +25,10 @@ export const ROLE_LABELS = Object.fromEntries(ROLE_OPTIONS.map((role) => [role.v
 const ALL = Object.values(ROLES)
 
 const MATRIX = {
+  profile: {
+    view: ALL,
+    updateName: [ROLES.DIRECTOR, ROLES.JEFE_DIVISION_GENERAL, ROLES.SUPERVISOR],
+  },
   users: {
     view: [ROLES.DIRECTOR, ROLES.JEFE_DIVISION_GENERAL, ROLES.SUPERVISOR],
     create: [ROLES.DIRECTOR, ROLES.JEFE_DIVISION_GENERAL],
@@ -109,15 +113,60 @@ export function rolesFor (module, action) {
   return MATRIX[module]?.[action] ?? []
 }
 
-export const NAV_ITEMS = [
-  { to: '/', label: 'Inicio', icon: 'bx bx-home-smile', end: true },
-  { to: '/usuarios', label: 'Usuarios', icon: 'bx bx-user', module: 'users', action: 'view' },
-  { to: '/entes', label: 'Entes', icon: 'bx bx-buildings', module: 'entes', action: 'view' },
-  { to: '/expedientes', label: 'Expedientes', icon: 'bx bx-folder-open', module: 'expedientes', action: 'view' },
-  { to: '/solicitudes', label: 'Solicitudes', icon: 'bx bx-file', module: 'solicitudes', action: 'view' },
-  { to: '/cedulas', label: 'Cédulas', icon: 'bx bx-id-card', module: 'cedulas', action: 'view' },
+export const NAV_SECTIONS = [
+  {
+    header: '',
+    items: [
+      { to: '/', label: 'Inicio', icon: 'bx bx-home-smile', end: true },
+    ],
+  },
+  {
+    header: 'Operación',
+    items: [
+      { to: '/expedientes', label: 'Expedientes', icon: 'bx bx-folder-open', module: 'expedientes', action: 'view' },
+      { to: '/solicitudes', label: 'Solicitudes', icon: 'bx bx-file', module: 'solicitudes', action: 'view' },
+      { to: '/cedulas', label: 'Cédulas', icon: 'bx bx-id-card', module: 'cedulas', action: 'view' },
+    ],
+  },
+  {
+    header: 'Catálogos',
+    items: [
+      { to: '/entes', label: 'Entes', icon: 'bx bx-buildings', module: 'entes', action: 'view' },
+    ],
+  },
+  {
+    header: 'Sistema',
+    items: [
+      {
+        label: 'Configuración',
+        icon: 'bx bx-cog',
+        children: [
+          { to: '/configuracion/perfil', label: 'Mi perfil', icon: 'bx bx-user-circle', module: 'profile', action: 'view' },
+          { to: '/configuracion/usuarios', label: 'Usuarios', icon: 'bx bx-group', module: 'users', action: 'view' },
+        ],
+      },
+    ],
+  },
 ]
 
-export function visibleNavItems (role) {
-  return NAV_ITEMS.filter((item) => !item.module || canAccess(role, item.module, item.action))
+function filterItem (item, role) {
+  if (item.children) {
+    const children = item.children
+      .map((child) => filterItem(child, role))
+      .filter(Boolean)
+
+    return children.length > 0 ? { ...item, children } : null
+  }
+
+  if (item.module && !canAccess(role, item.module, item.action)) return null
+  return item
+}
+
+export function visibleNavSections (role) {
+  return NAV_SECTIONS
+    .map((section) => ({
+      ...section,
+      items: section.items.map((item) => filterItem(item, role)).filter(Boolean),
+    }))
+    .filter((section) => section.items.length > 0)
 }

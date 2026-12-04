@@ -5,6 +5,7 @@ import {
   changeOwnPasswordSchema,
   changePasswordSchema,
   createUserSchema,
+  updateOwnProfileSchema,
   updateUserSchema,
 } from './user.schema.js';
 
@@ -60,6 +61,15 @@ test('password schema requires 10 to 72 bytes', () => {
   assert.equal(changePasswordSchema.safeParse({ password: 'clave-segura-123' }).success, true);
   assert.equal(changePasswordSchema.safeParse({ password: 'corta' }).success, false);
   assert.equal(changePasswordSchema.safeParse({ password: 'x'.repeat(73) }).success, false);
+});
+
+test('own profile schema accepts only a valid name', () => {
+  assert.equal(updateOwnProfileSchema.safeParse({ name: 'Luis Gómez' }).success, true);
+  assert.equal(updateOwnProfileSchema.safeParse({ name: '  Luis Gómez  ' }).success, true);
+  assert.equal(updateOwnProfileSchema.safeParse({ name: 'A' }).success, false);
+  assert.equal(updateOwnProfileSchema.safeParse({ name: 'x'.repeat(101) }).success, false);
+  assert.equal(updateOwnProfileSchema.safeParse({}).success, false);
+  assert.equal(updateOwnProfileSchema.safeParse({ name: 'Luis', rol: UserRol.DIRECTOR }).success, false);
 });
 
 test('own password schema requires current and new password', () => {

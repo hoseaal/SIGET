@@ -169,6 +169,11 @@ export default function Navbar ({ onToggle }) {
 
                 <Dropdown.Divider />
 
+                <Dropdown.Item as={Link} to="/configuracion/perfil">
+                  <i className="bx bx-user me-2"></i>
+                  <span className="align-middle">Mi perfil</span>
+                </Dropdown.Item>
+
                 <Dropdown.Item onClick={() => setShowPasswordModal(true)}>
                   <i className="bx bx-key me-2"></i>
                   <span className="align-middle">Cambiar contraseña</span>

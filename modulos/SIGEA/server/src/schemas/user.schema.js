@@ -18,6 +18,10 @@ export const updateUserSchema = z.object({
   rol: userRolSchema.optional(),
 }).strict();
 
+export const updateOwnProfileSchema = z.object({
+  name: nameSchema,
+}).strict();
+
 export const changePasswordSchema = z.object({
   password: passwordSchema,
 }).strict();
