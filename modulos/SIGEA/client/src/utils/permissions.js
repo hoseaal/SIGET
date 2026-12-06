@@ -24,6 +24,12 @@ export const ROLE_LABELS = Object.fromEntries(ROLE_OPTIONS.map((role) => [role.v
 
 const ALL = Object.values(ROLES)
 
+export const GLOBAL_AUDIT_ROLES = [
+  ROLES.DIRECTOR,
+  ROLES.JEFE_DIVISION_GENERAL,
+  ROLES.SUPERVISOR,
+]
+
 const MATRIX = {
   profile: {
     view: ALL,
@@ -84,23 +90,22 @@ const MATRIX = {
   },
   cedulas: {
     view: ALL,
-    create: [
-      ROLES.DIRECTOR,
-      ROLES.JEFE_DIVISION_GENERAL,
-      ROLES.SUPERVISOR,
-      ROLES.ABOGADO,
-      ROLES.ANALISTA_ADMINISTRATIVO,
-      ROLES.AUDITOR,
-    ],
-    update: [
-      ROLES.DIRECTOR,
-      ROLES.JEFE_DIVISION_GENERAL,
-      ROLES.SUPERVISOR,
-      ROLES.ABOGADO,
-      ROLES.ANALISTA_ADMINISTRATIVO,
-      ROLES.AUDITOR,
-    ],
+    create: ALL,
+    update: ALL,
     delete: [ROLES.DIRECTOR, ROLES.JEFE_DIVISION_GENERAL, ROLES.SUPERVISOR],
+  },
+  formatos: {
+    view: ALL,
+    create: ALL,
+    delete: ALL,
+  },
+  plantillas: {
+    view: ALL,
+    manage: [ROLES.DIRECTOR, ROLES.JEFE_DIVISION_GENERAL, ROLES.SUPERVISOR],
+  },
+  notificaciones: {
+    view: ALL,
+    read: ALL,
   },
 }
 
@@ -124,6 +129,7 @@ export const NAV_SECTIONS = [
     header: 'Operación',
     items: [
       { to: '/expedientes', label: 'Expedientes', icon: 'bx bx-folder-open', module: 'expedientes', action: 'view' },
+      { to: '/mis-auditorias', label: 'Mis auditorías', icon: 'bx bx-user-check', module: 'expedientes', action: 'view' },
       { to: '/solicitudes', label: 'Solicitudes', icon: 'bx bx-file', module: 'solicitudes', action: 'view' },
       { to: '/cedulas', label: 'Cédulas', icon: 'bx bx-id-card', module: 'cedulas', action: 'view' },
     ],
@@ -132,6 +138,7 @@ export const NAV_SECTIONS = [
     header: 'Catálogos',
     items: [
       { to: '/entes', label: 'Entes', icon: 'bx bx-buildings', module: 'entes', action: 'view' },
+      { to: '/plantillas', label: 'Plantillas', icon: 'bx bx-file-blank', module: 'plantillas', action: 'view' },
     ],
   },
   {

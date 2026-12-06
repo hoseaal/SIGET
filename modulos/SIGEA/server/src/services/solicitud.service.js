@@ -5,6 +5,7 @@ import {
   solicitudQuerySchema,
 } from '../schemas/solicitud.schema.js';
 import { addBusinessDays } from './businessDays.service.js';
+import { assertAuditAccess, hasGlobalAuditAccess } from '../utils/auditAccess.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
 import { aggregateSolicitudStatus } from '../utils/solicitudStatus.js';
 
@@ -21,6 +22,19 @@ async function findDetail(id) {
   return detail;
 }
 
+async function assertDetailAccess(detail, authUser) {
+  const solicitud = await prisma.solicitud.findUnique({
+    where: { id: detail.idRequest },
+    select: { auditId: true },
+  });
+
+  if (!solicitud) {
+    throw new HttpError(404, 'No se encontró la solicitud asociada.');
+  }
+
+  await assertAuditAccess(authUser, solicitud.auditId);
+}
+
 async function syncSolicitudStatus(tx, solicitudId) {
   const details = await tx.detalleSolicitud.findMany({
     where: { idRequest: solicitudId },
@@ -33,7 +47,7 @@ async function syncSolicitudStatus(tx, solicitudId) {
   });
 }
 
-export async function createSolicitud(input) {
+export async function createSolicitud(input, authUser) {
   const data = parseOrThrow(createSolicitudSchema, input);
 
   const auditoria = await prisma.auditoria.findUnique({
@@ -44,6 +58,8 @@ export async function createSolicitud(input) {
   if (!auditoria) {
     throw new HttpError(404, 'No se encontró la auditoría indicada.');
   }
+
+  await assertAuditAccess(authUser, data.auditId);
 
   const dueDate = addBusinessDays(new Date(), data.businessDays);
 
@@ -63,12 +79,19 @@ export async function createSolicitud(input) {
   });
 }
 
-export async function listSolicitudes(filters = {}) {
+export async function listSolicitudes(filters = {}, authUser) {
   const { auditId, status } = parseOrThrow(solicitudQuerySchema, filters);
   const where = {};
 
   if (auditId) where.auditId = auditId;
   if (status) where.status = status;
+  if (!hasGlobalAuditAccess(authUser)) {
+    where.auditoria = {
+      ...(auditId ? { id: auditId } : {}),
+      equipo: { some: { idUser: authUser.id } },
+    };
+    delete where.auditId;
+  }
 
   return prisma.solicitud.findMany({
     where,
@@ -83,9 +106,10 @@ export async function listSolicitudes(filters = {}) {
   });
 }
 
-export async function answerDetail(id, input) {
+export async function answerDetail(id, input, authUser) {
   const { responseText } = parseOrThrow(answerDetailSchema, input);
   const detail = await findDetail(id);
+  await assertDetailAccess(detail, authUser);
 
   return prisma.$transaction(async (tx) => {
     const respuesta = await tx.respuesta.create({ data: { detailId: id, responseText } });
@@ -100,8 +124,9 @@ export async function answerDetail(id, input) {
   });
 }
 
-export async function ratifyDetail(id) {
+export async function ratifyDetail(id, authUser) {
   const detail = await findDetail(id);
+  await assertDetailAccess(detail, authUser);
   const totalRatifications = detail.ratificaciones.length;
 
   if (totalRatifications >= 2) {

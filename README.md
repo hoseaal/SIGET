@@ -371,6 +371,13 @@ npm ci
 npm run build
 ```
 
+SIGEA guarda los archivos cargados en `modulos/SIGEA/server/uploads/`. Crea la carpeta y dale
+permisos de escritura al usuario de PM2; debe conservarse entre despliegues:
+
+```bash
+mkdir -p /var/www/SIGET/modulos/SIGEA/server/uploads
+```
+
 ### 10. Iniciar los backends con PM2 (usando los nombres exactos)
 
 ```bash

@@ -23,6 +23,11 @@ const dateSchema = z.coerce.date({
   error: 'La fecha indicada no es válida.',
 });
 
+const teamMemberSchema = z.object({
+  idUser: idSchema,
+  rol: auditoriaRolSchema,
+}).strict();
+
 const auditoriaBaseSchema = z.object({
   auditNumber: auditNumberSchema,
   entityId: idSchema,
@@ -32,17 +37,22 @@ const auditoriaBaseSchema = z.object({
   status: statusAuditoriaSchema.optional(),
 }).strict();
 
-export const createAuditoriaSchema = auditoriaBaseSchema.refine(
-  (data) => !data.startDate || !data.endDate || data.endDate >= data.startDate,
-  { path: ['endDate'], message: 'La fecha de cierre no puede ser anterior a la fecha de inicio.' },
-);
+export const createAuditoriaSchema = auditoriaBaseSchema
+  .extend({
+    team: z.array(teamMemberSchema).max(50, 'El equipo no puede superar 50 integrantes.').optional(),
+  })
+  .refine(
+    (data) => !data.startDate || !data.endDate || data.endDate >= data.startDate,
+    { path: ['endDate'], message: 'La fecha de cierre no puede ser anterior a la fecha de inicio.' },
+  )
+  .refine(
+    (data) => new Set((data.team || []).map((member) => member.idUser)).size === (data.team || []).length,
+    { path: ['team'], message: 'No se puede asignar dos veces al mismo usuario.' },
+  );
 
 export const updateAuditoriaSchema = auditoriaBaseSchema.partial();
 
-export const addTeamMemberSchema = z.object({
-  idUser: idSchema,
-  rol: auditoriaRolSchema,
-}).strict();
+export const addTeamMemberSchema = teamMemberSchema;
 
 const queryIdSchema = z.coerce.number()
   .int('El identificador debe ser un número entero positivo.')

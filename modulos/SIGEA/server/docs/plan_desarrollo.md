@@ -65,5 +65,20 @@ Prerrequisitos del cliente web SIGEA:
 - [x] Smoke de integración actualizado con login DIRECTOR y casos 403 (62/62).
 - [x] `docs/arquitectura.md`, `docs/agent.md` y `README` raíz actualizados.
 
+## Fase 6: Asignaciones, notificaciones y formatos (Completada)
+- [x] Migración `20261205000000_asignaciones_notificaciones_formatos` para archivos, equipo único,
+  notificaciones, plantillas y formatos.
+- [x] Alta de expediente con `team[]`, autoasignación del creador operativo como `COORDINADOR` y
+  notificación persistente por asignación.
+- [x] `GET /api/auditorias/mine` y filtrado por asignación en expedientes, solicitudes, cédulas y
+  formatos; acceso global solo para DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR.
+- [x] Notificaciones persistentes con endpoints para listar, marcar una, todas o por expediente.
+- [x] Cédulas con carga y descarga de PDF/Word/Excel (10 MB).
+- [x] Plantillas por tipo de auditoría y formatos diligenciados por expediente.
+- [x] `GET /api/users/options` para el selector de equipo.
+- [x] Pruebas backend 77/77; lint y build del cliente OK; smoke de integración con asignación,
+  notificación, descargas y limpieza de datos.
+
 ## Fases futuras
 - [ ] Fase 8 del frontend: QA manual por rol; ver `modulos/SIGEA/client/docs/plan_frontend.md`.
+- [ ] Definir política de retención/antivirus para archivos cargados.

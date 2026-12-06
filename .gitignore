@@ -29,6 +29,7 @@ vendor/firebase/php-jwt/
 
 # Modulo de control Descentralizado (Node.js / React)
 /modulos/SIGEA/server/.env
+/modulos/SIGEA/server/uploads/
 /modulos/SIGEA/server/node_modules/
 /modulos/SIGEA/server/dist/
 /modulos/SIGEA/server/src/generated/prisma/

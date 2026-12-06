@@ -1,17 +1,12 @@
 import { z } from 'zod';
 
-const idSchema = z.number()
-  .int('El identificador debe ser un número entero positivo.')
-  .min(1, 'El identificador debe ser un número entero positivo.')
-  .max(2_147_483_647, 'El identificador excede el valor permitido.');
-
 const queryIdSchema = z.coerce.number()
   .int('El identificador debe ser un número entero positivo.')
   .min(1, 'El identificador debe ser un número entero positivo.')
   .max(2_147_483_647, 'El identificador excede el valor permitido.');
 
 export const createCedulaSchema = z.object({
-  auditId: idSchema,
+  auditId: queryIdSchema,
   code: z.string()
     .trim()
     .min(1, 'El código es obligatorio.')

@@ -9,8 +9,12 @@ import auditoriaTypeRouter from './routes/auditoriaType.routes.js';
 import authRouter from './routes/auth.routes.js';
 import cedulaRouter from './routes/cedula.routes.js';
 import enteRouter from './routes/ente.routes.js';
+import formatoExpedienteRouter from './routes/formatoExpediente.routes.js';
+import notificacionRouter from './routes/notificacion.routes.js';
+import plantillaFormatoRouter from './routes/plantillaFormato.routes.js';
 import solicitudRouter from './routes/solicitud.routes.js';
 import userRouter from './routes/user.routes.js';
+import { ensureUploadDirectories } from './middleware/upload.middleware.js';
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
@@ -26,6 +30,9 @@ app.use('/api/auditorias', auditoriaRouter);
 app.use('/api/auditoria-types', auditoriaTypeRouter);
 app.use('/api/solicitudes', solicitudRouter);
 app.use('/api/cedulas', cedulaRouter);
+app.use('/api/formatos', formatoExpedienteRouter);
+app.use('/api/plantillas', plantillaFormatoRouter);
+app.use('/api/notifications', notificacionRouter);
 
 app.use((_request, response) => {
   response.status(404).json({ error: 'No se encontró el endpoint solicitado.' });
@@ -33,6 +40,7 @@ app.use((_request, response) => {
 
 async function startServer() {
   try {
+    ensureUploadDirectories();
     getJwtSecret();
     await prisma.$queryRaw`SELECT 1`;
     app.listen(port, () => {

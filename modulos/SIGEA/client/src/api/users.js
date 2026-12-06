@@ -4,6 +4,10 @@ export function listUsers () {
   return api.get('/users')
 }
 
+export function listUserOptions () {
+  return api.get('/users/options')
+}
+
 export function createUser (data) {
   return api.post('/users', data)
 }

@@ -9,9 +9,10 @@ import ConfirmModal from '../../components/ConfirmModal.jsx'
 import Loading from '../../components/Loading.jsx'
 import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { createCedula, deleteCedula, listCedulas, updateCedula } from '../../api/cedulas.js'
+import { createCedula, deleteCedula, downloadCedula, listCedulas, updateCedula } from '../../api/cedulas.js'
 import { listAuditorias } from '../../api/auditorias.js'
 import { formatDate } from '../../utils/format.js'
+import { validateUploadFile } from '../../utils/files.js'
 
 const EMPTY_FORM = { auditId: '', code: '', description: '' }
 
@@ -32,6 +33,7 @@ export default function CedulasPage () {
   const [mode, setMode] = useState(null)
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
+  const [file, setFile] = useState(null)
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
@@ -39,6 +41,7 @@ export default function CedulasPage () {
 
   const openCreate = () => {
     setForm({ ...EMPTY_FORM, auditId: auditFilter || '' })
+    setFile(null)
     setEditing(null)
     setMode('create')
   }
@@ -49,6 +52,7 @@ export default function CedulasPage () {
       code: row.code ?? '',
       description: row.description ?? '',
     })
+    setFile(null)
     setEditing(row)
     setMode('edit')
   }
@@ -56,6 +60,7 @@ export default function CedulasPage () {
   const closeModal = () => {
     setMode(null)
     setEditing(null)
+    setFile(null)
     setBusy(false)
   }
 
@@ -72,19 +77,32 @@ export default function CedulasPage () {
       return
     }
 
-    const payload = {
-      auditId: Number(form.auditId),
-      code: form.code.trim(),
-      description: form.description.trim() || undefined,
+    if (mode === 'create' && !file) {
+      toast.warning('Debe adjuntar un archivo PDF, Word o Excel')
+      return
     }
+
+    if (file) {
+      const fileError = validateUploadFile(file)
+      if (fileError) {
+        toast.warning(fileError)
+        return
+      }
+    }
+
+    const formData = new FormData()
+    formData.append('auditId', form.auditId)
+    formData.append('code', form.code.trim())
+    if (form.description.trim()) formData.append('description', form.description.trim())
+    if (file) formData.append('file', file)
 
     setBusy(true)
     try {
       if (mode === 'create') {
-        await createCedula(payload)
+        await createCedula(formData)
         toast.success('Cédula creada correctamente')
       } else {
-        await updateCedula(editing.id, payload)
+        await updateCedula(editing.id, formData)
         toast.success('Cédula actualizada correctamente')
       }
 
@@ -111,6 +129,14 @@ export default function CedulasPage () {
     }
   }
 
+  const handleDownload = async (row) => {
+    try {
+      await downloadCedula(row.id, row.originalName || `cedula-${row.code}`)
+    } catch (error) {
+      toast.error(error.message || 'No se pudo descargar la cédula')
+    }
+  }
+
   const columns = [
     {
       header: 'Expediente',
@@ -124,7 +150,19 @@ export default function CedulasPage () {
     },
     { header: 'Código', value: (row) => row.code, render: (row) => row.code },
     { header: 'Descripción', value: (row) => row.description || '', render: (row) => row.description || '—' },
-    { header: 'PDF', value: (row) => row.pdfPath || '', render: (row) => row.pdfPath || '—' },
+    {
+      header: 'Archivo',
+      value: (row) => row.originalName || row.pdfPath || '',
+      render: (row) => (
+        row.fileName
+          ? (
+            <Button size="sm" variant="outline-primary" onClick={() => handleDownload(row)}>
+              <i className="bx bx-download me-1"></i>{row.originalName || 'Descargar'}
+            </Button>
+            )
+          : (row.pdfPath || '—')
+      ),
+    },
     { header: 'Creada', value: (row) => row.createdAt, render: (row) => formatDate(row.createdAt) },
     {
       header: 'Acciones',
@@ -209,6 +247,21 @@ export default function CedulasPage () {
                 onChange={handleChange}
                 maxLength={500}
               />
+            </Form.Group>
+          </Col>
+          <Col xs={12}>
+            <Form.Group controlId="cedulaFile">
+              <Form.Label>Archivo</Form.Label>
+              <Form.Control
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx"
+                onChange={(event) => setFile(event.target.files?.[0] || null)}
+                required={mode === 'create'}
+              />
+              <Form.Text>
+                PDF, Word o Excel. Máximo 10 MB.
+                {mode === 'edit' ? ' Si selecciona un archivo, se reemplaza el actual.' : ''}
+              </Form.Text>
             </Form.Group>
           </Col>
         </Row>

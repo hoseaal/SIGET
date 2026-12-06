@@ -11,6 +11,7 @@ import ExpedientesPage from '../pages/expedientes/ExpedientesPage.jsx'
 import ExpedienteDetallePage from '../pages/expedientes/ExpedienteDetallePage.jsx'
 import SolicitudesPage from '../pages/solicitudes/SolicitudesPage.jsx'
 import CedulasPage from '../pages/cedulas/CedulasPage.jsx'
+import PlantillasPage from '../pages/plantillas/PlantillasPage.jsx'
 import PerfilPage from '../pages/configuracion/PerfilPage.jsx'
 import { rolesFor } from '../utils/permissions.js'
 
@@ -65,6 +66,14 @@ export default function AppRoutes () {
           }
         />
         <Route
+          path="mis-auditorias"
+          element={
+            <ProtectedRoute allowedRoles={rolesFor('expedientes', 'view')}>
+              <ExpedientesPage mine />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="solicitudes"
           element={
             <ProtectedRoute allowedRoles={rolesFor('solicitudes', 'view')}>
@@ -77,6 +86,14 @@ export default function AppRoutes () {
           element={
             <ProtectedRoute allowedRoles={rolesFor('cedulas', 'view')}>
               <CedulasPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="plantillas"
+          element={
+            <ProtectedRoute allowedRoles={rolesFor('plantillas', 'view')}>
+              <PlantillasPage />
             </ProtectedRoute>
           }
         />

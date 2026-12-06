@@ -2,6 +2,12 @@ import { UserRol } from '@prisma/client';
 
 const ALL = Object.values(UserRol);
 
+export const GLOBAL_AUDIT_ROLES = [
+  UserRol.DIRECTOR,
+  UserRol.JEFE_DIVISION_GENERAL,
+  UserRol.SUPERVISOR,
+];
+
 export const PERMISSIONS = {
   profile: {
     view: ALL,
@@ -89,26 +95,21 @@ export const PERMISSIONS = {
   },
   cedulas: {
     view: ALL,
-    create: [
-      UserRol.DIRECTOR,
-      UserRol.JEFE_DIVISION_GENERAL,
-      UserRol.SUPERVISOR,
-      UserRol.ABOGADO,
-      UserRol.ANALISTA_ADMINISTRATIVO,
-      UserRol.AUDITOR,
-    ],
-    update: [
-      UserRol.DIRECTOR,
-      UserRol.JEFE_DIVISION_GENERAL,
-      UserRol.SUPERVISOR,
-      UserRol.ABOGADO,
-      UserRol.ANALISTA_ADMINISTRATIVO,
-      UserRol.AUDITOR,
-    ],
-    delete: [
-      UserRol.DIRECTOR,
-      UserRol.JEFE_DIVISION_GENERAL,
-      UserRol.SUPERVISOR,
-    ],
+    create: ALL,
+    update: ALL,
+    delete: [UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL, UserRol.SUPERVISOR],
+  },
+  formatos: {
+    view: ALL,
+    create: ALL,
+    delete: ALL,
+  },
+  plantillas: {
+    view: ALL,
+    manage: [UserRol.DIRECTOR, UserRol.JEFE_DIVISION_GENERAL, UserRol.SUPERVISOR],
+  },
+  notificaciones: {
+    view: ALL,
+    read: ALL,
   },
 };

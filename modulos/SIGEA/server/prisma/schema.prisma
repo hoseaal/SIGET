@@ -17,17 +17,17 @@ enum StatusSolicitud {
 
 enum UserRol {
   DIRECTOR
-  ABOGADO 
+  ABOGADO
   ANALISTA_ADMINISTRATIVO
-  AUXILIAR_OFICINA 
-  JEFE_DIVISION_GENERAL 
+  AUXILIAR_OFICINA
+  JEFE_DIVISION_GENERAL
   SUPERVISOR
-  AUDITOR 
+  AUDITOR
   ASISTENTE_ADMINISTRATIVO
 }
 
 enum AuditoriaRol {
-  COORDINADOR 
+  COORDINADOR
   AUDITOR
   ASISTENTE
   SUPERVISOR
@@ -39,16 +39,24 @@ enum StatusAuditoria {
   SUSPENDIDA
 }
 
+enum NotificacionTipo {
+  ASIGNACION_AUDITORIA
+}
+
 // 2. TABLAS BASE
 model Usuario {
-  id       Int      @id @default(autoincrement())
-  name     String
-  ci       Int      @unique
-  rol      UserRol
-  password String
+  id        Int      @id @default(autoincrement())
+  name      String
+  ci        Int      @unique
+  rol       UserRol
+  password  String
   createdAt DateTime @default(now())
-  
+
   auditoriasAsignadas UsuarioAuditoria[]
+  notificaciones      Notificacion[]
+  cedulasSubidas      Cedula[]            @relation("CedulaUploader")
+  plantillasSubidas   PlantillaFormato[]  @relation("PlantillaUploader")
+  formatosSubidos     FormatoExpediente[] @relation("FormatoUploader")
 }
 
 model Ente {
@@ -60,7 +68,7 @@ model Ente {
   phone     String?  @db.VarChar(11)
   address   String?  @db.Text
   createdAt DateTime @default(now())
-  
+
   auditorias Auditoria[]
 }
 
@@ -68,8 +76,9 @@ model AuditoriaTipo {
   id        Int      @id @default(autoincrement())
   nameType  String
   createdAt DateTime @default(now())
-  
+
   auditorias Auditoria[]
+  plantillas PlantillaFormato[]
 }
 
 // Tabla intermedia: Equipo de trabajo por auditoría
@@ -80,8 +89,11 @@ model UsuarioAuditoria {
   rol       AuditoriaRol
   createdAt DateTime     @default(now())
 
-  usuario   Usuario   @relation(fields: [idUser], references: [id])
-  auditoria Auditoria @relation(fields: [idAudit], references: [id])
+  usuario      Usuario       @relation(fields: [idUser], references: [id])
+  auditoria    Auditoria     @relation(fields: [idAudit], references: [id])
+  notificacion Notificacion?
+
+  @@unique([idUser, idAudit])
 }
 
 // 3. LA AUDITORÍA (El expediente principal)
@@ -90,30 +102,32 @@ model Auditoria {
   auditNumber Int             @unique
   entityId    Int
   typeId      Int
-  startDate   DateTime?       // Fecha formal de inicio
-  endDate     DateTime?       // Fecha formal de cierre
+  startDate   DateTime? // Fecha formal de inicio
+  endDate     DateTime? // Fecha formal de cierre
   status      StatusAuditoria @default(EN_CURSO)
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt // Se actualiza solo al modificar el registro
 
-  ente        Ente               @relation(fields: [entityId], references: [id])
-  tipo        AuditoriaTipo      @relation(fields: [typeId], references: [id])
-  equipo      UsuarioAuditoria[]
-  solicitudes Solicitud[]
-  cedulas     Cedula[]
+  ente           Ente                @relation(fields: [entityId], references: [id])
+  tipo           AuditoriaTipo       @relation(fields: [typeId], references: [id])
+  equipo         UsuarioAuditoria[]
+  solicitudes    Solicitud[]
+  cedulas        Cedula[]
+  formatos       FormatoExpediente[]
+  notificaciones Notificacion[]
 }
 
 // 4. FASE DE EJECUCIÓN
 model Solicitud {
-  id        Int             @id @default(autoincrement())
-  auditId   Int
-  createdAt DateTime        @default(now())
-  dueDate   DateTime
-  businessDays Int          @default(7)
-  status    StatusSolicitud @default(EN_ESPERA)
-  updatedAt DateTime        @updatedAt // Para saber cuándo cambió de estado
+  id           Int             @id @default(autoincrement())
+  auditId      Int
+  createdAt    DateTime        @default(now())
+  dueDate      DateTime
+  businessDays Int             @default(7)
+  status       StatusSolicitud @default(EN_ESPERA)
+  updatedAt    DateTime        @updatedAt // Para saber cuándo cambió de estado
 
-  auditoria Auditoria         @relation(fields: [auditId], references: [id])
+  auditoria Auditoria          @relation(fields: [auditId], references: [id])
   detalles  DetalleSolicitud[]
 }
 
@@ -135,17 +149,17 @@ model Respuesta {
   id           Int      @id @default(autoincrement())
   detailId     Int
   responseText String?
-  createdAt    DateTime @default(now()) 
+  createdAt    DateTime @default(now())
 
   detalle DetalleSolicitud @relation(fields: [detailId], references: [id])
 }
 
 model Ratificacion {
-  id                  Int      @id @default(autoincrement())
-  detailId            Int
-  ratificationNumber  Int
-  createdAt           DateTime @default(now()) 
-  updatedAt           DateTime @updatedAt // Para saber cuándo cambió la penalización
+  id                 Int      @id @default(autoincrement())
+  detailId           Int
+  ratificationNumber Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt // Para saber cuándo cambió la penalización
 
   detalle DetalleSolicitud @relation(fields: [detailId], references: [id])
 
@@ -153,12 +167,72 @@ model Ratificacion {
 }
 
 model Cedula {
-  id          Int      @id @default(autoincrement()) 
-  auditId     Int
-  code        String
-  description String?
-  pdfPath     String?
-  createdAt   DateTime @default(now()) 
+  id           Int      @id @default(autoincrement())
+  auditId      Int
+  code         String
+  description  String?
+  pdfPath      String?
+  fileName     String?
+  originalName String?
+  mimeType     String?
+  size         Int?
+  uploadedById Int?
+  createdAt    DateTime @default(now())
 
-  auditoria Auditoria @relation(fields: [auditId], references: [id])
+  auditoria  Auditoria @relation(fields: [auditId], references: [id])
+  uploadedBy Usuario?  @relation("CedulaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+}
+
+model PlantillaFormato {
+  id           Int      @id @default(autoincrement())
+  typeId       Int
+  name         String
+  description  String?
+  fileName     String
+  originalName String
+  mimeType     String
+  size         Int
+  uploadedById Int?
+  createdAt    DateTime @default(now())
+
+  tipo       AuditoriaTipo       @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  uploadedBy Usuario?            @relation("PlantillaUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  formatos   FormatoExpediente[]
+}
+
+model FormatoExpediente {
+  id           Int      @id @default(autoincrement())
+  auditId      Int
+  templateId   Int?
+  name         String
+  description  String?
+  fileName     String
+  originalName String
+  mimeType     String
+  size         Int
+  uploadedById Int?
+  createdAt    DateTime @default(now())
+
+  auditoria  Auditoria         @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  plantilla  PlantillaFormato? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  uploadedBy Usuario?          @relation("FormatoUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+}
+
+model Notificacion {
+  id        Int              @id @default(autoincrement())
+  idUser    Int
+  idAudit   Int
+  teamId    Int?             @unique
+  tipo      NotificacionTipo @default(ASIGNACION_AUDITORIA)
+  titulo    String
+  mensaje   String
+  leidaAt   DateTime?
+  createdAt DateTime         @default(now())
+
+  usuario   Usuario           @relation(fields: [idUser], references: [id], onDelete: Cascade)
+  auditoria Auditoria         @relation(fields: [idAudit], references: [id], onDelete: Cascade)
+  equipo    UsuarioAuditoria? @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([idUser, leidaAt])
+  @@index([idAudit])
 }

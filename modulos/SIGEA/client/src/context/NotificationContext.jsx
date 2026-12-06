@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { listSolicitudes } from '../api/solicitudes.js'
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markAuditNotificationsRead,
+  markNotificationRead,
+} from '../api/notifications.js'
 import { useAuth } from './AuthContext.jsx'
 
 const NotificationContext = createContext(null)
@@ -49,6 +55,8 @@ function buildAlerts (solicitudes) {
 export function NotificationProvider ({ children }) {
   const { user } = useAuth()
   const [solicitudes, setSolicitudes] = useState([])
+  const [notifications, setNotifications] = useState([])
+  const [unread, setUnread] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const mounted = useRef(true)
@@ -60,16 +68,26 @@ export function NotificationProvider ({ children }) {
 
   const refresh = useCallback(async () => {
     if (!user) {
-      if (mounted.current) setSolicitudes([])
+      if (mounted.current) {
+        setSolicitudes([])
+        setNotifications([])
+        setUnread(0)
+      }
       return []
     }
 
     if (mounted.current) setLoading(true)
 
     try {
-      const rows = await listSolicitudes()
+      const [rows, persisted] = await Promise.all([
+        listSolicitudes(),
+        listNotifications(),
+      ])
+
       if (mounted.current) {
         setSolicitudes(rows)
+        setNotifications(persisted.items || [])
+        setUnread(persisted.unread || 0)
         setError(null)
       }
       return rows
@@ -84,6 +102,8 @@ export function NotificationProvider ({ children }) {
   useEffect(() => {
     if (!user) {
       setSolicitudes([])
+      setNotifications([])
+      setUnread(0)
       return undefined
     }
 
@@ -101,10 +121,67 @@ export function NotificationProvider ({ children }) {
     }
   }, [user, refresh])
 
+  const markRead = useCallback(async (id) => {
+    let wasUnread = false
+
+    setNotifications((current) => current.map((notification) => {
+      if (notification.id !== id || notification.leidaAt) return notification
+      wasUnread = true
+      return { ...notification, leidaAt: new Date().toISOString() }
+    }))
+
+    if (wasUnread) setUnread((current) => Math.max(0, current - 1))
+
+    try {
+      await markNotificationRead(id)
+    } catch (err) {
+      if (mounted.current) setError(err.message || 'No se pudo marcar la notificación')
+    }
+  }, [])
+
+  const markAllRead = useCallback(async () => {
+    setNotifications((current) => current.map((notification) => (
+      notification.leidaAt ? notification : { ...notification, leidaAt: new Date().toISOString() }
+    )))
+    setUnread(0)
+
+    try {
+      await markAllNotificationsRead()
+    } catch (err) {
+      if (mounted.current) setError(err.message || 'No se pudieron marcar las notificaciones')
+    }
+  }, [])
+
+  const markAuditRead = useCallback(async (auditId) => {
+    setNotifications((current) => current.map((notification) => (
+      String(notification.idAudit) !== String(auditId) || notification.leidaAt
+        ? notification
+        : { ...notification, leidaAt: new Date().toISOString() }
+    )))
+
+    try {
+      await markAuditNotificationsRead(auditId)
+      await refresh()
+    } catch (err) {
+      if (mounted.current) setError(err.message || 'No se pudieron marcar las notificaciones del expediente')
+    }
+  }, [refresh])
+
   const alerts = useMemo(() => buildAlerts(solicitudes), [solicitudes])
 
   return (
-    <NotificationContext.Provider value={{ solicitudes, alerts, loading, error, refresh }}>
+    <NotificationContext.Provider value={{
+      solicitudes,
+      alerts,
+      notifications,
+      unread,
+      loading,
+      error,
+      refresh,
+      markRead,
+      markAllRead,
+      markAuditRead,
+    }}>
       {children}
     </NotificationContext.Provider>
   )

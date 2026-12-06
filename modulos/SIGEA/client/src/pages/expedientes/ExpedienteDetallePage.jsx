@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, Col, Form, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
@@ -17,17 +17,24 @@ import {
   updateAuditoria,
 } from '../../api/auditorias.js'
 import { listSolicitudes } from '../../api/solicitudes.js'
-import { listCedulas } from '../../api/cedulas.js'
+import { downloadCedula, listCedulas } from '../../api/cedulas.js'
 import { listUsers } from '../../api/users.js'
-import { canAccess } from '../../utils/permissions.js'
+import { listPlantillas } from '../../api/plantillas.js'
+import { createFormato, deleteFormato, downloadFormato, listFormatos } from '../../api/formatos.js'
+import { GLOBAL_AUDIT_ROLES, canAccess } from '../../utils/permissions.js'
 import { auditRoleLabel, formatDate, formatDateTime, toDateInput } from '../../utils/format.js'
+import { validateUploadFile } from '../../utils/files.js'
+import { useNotifications } from '../../context/NotificationContext.jsx'
 
 const TABS = [
   { key: 'datos', label: 'Datos' },
   { key: 'equipo', label: 'Equipo' },
   { key: 'solicitudes', label: 'Solicitudes' },
   { key: 'cedulas', label: 'Cédulas' },
+  { key: 'formatos', label: 'Formatos' },
 ]
+
+const EMPTY_FORMAT_FORM = { templateId: '', name: '', description: '' }
 
 const STATUS_OPTIONS = ['EN_CURSO', 'CERRADA', 'SUSPENDIDA']
 const AUDITORIA_ROLES = ['COORDINADOR', 'AUDITOR', 'ASISTENTE', 'SUPERVISOR']
@@ -36,13 +43,18 @@ export default function ExpedienteDetallePage () {
   const { id } = useParams()
   const navigate = useNavigate()
   const { user, can } = useAuth()
+  const { markAuditRead } = useNotifications()
   const auditId = Number(id)
   const [tab, setTab] = useState('datos')
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ status: 'EN_CURSO', startDate: '', endDate: '' })
   const [teamForm, setTeamForm] = useState({ idUser: '', rol: 'AUDITOR' })
+  const [formatForm, setFormatForm] = useState(EMPTY_FORMAT_FORM)
+  const [formatFile, setFormatFile] = useState(null)
   const [removeTarget, setRemoveTarget] = useState(null)
+  const [deleteFormatTarget, setDeleteFormatTarget] = useState(null)
   const [deleteExpediente, setDeleteExpediente] = useState(false)
+  const notificationsMarked = useRef(false)
 
   const canManageTeam = canAccess(user?.rol, 'expedientes', 'team')
 
@@ -52,12 +64,16 @@ export default function ExpedienteDetallePage () {
       listTeam(auditId),
       listSolicitudes({ auditId }),
       listCedulas({ auditId }),
+      listFormatos({ auditId }),
+      listPlantillas(),
       canManageTeam ? listUsers() : Promise.resolve([]),
-    ]).then(([auditorias, teamRows, solicitudRows, cedulaRows, userRows]) => ({
+    ]).then(([auditorias, teamRows, solicitudRows, cedulaRows, formatoRows, plantillaRows, userRows]) => ({
       audit: auditorias.find((item) => item.id === auditId) || null,
       team: teamRows,
       solicitudes: solicitudRows,
       cedulas: cedulaRows,
+      formatos: formatoRows,
+      plantillas: plantillaRows,
       users: userRows,
     })),
     [auditId, canManageTeam],
@@ -68,7 +84,9 @@ export default function ExpedienteDetallePage () {
   const team = data?.team || []
   const solicitudes = data?.solicitudes || []
   const cedulas = data?.cedulas || []
+  const formatos = data?.formatos || []
   const users = data?.users || []
+  const availablePlantillas = (data?.plantillas || []).filter((plantilla) => plantilla.typeId === audit?.typeId)
 
   useEffect(() => {
     if (!audit) return
@@ -78,6 +96,12 @@ export default function ExpedienteDetallePage () {
       endDate: toDateInput(audit.endDate),
     })
   }, [audit])
+
+  useEffect(() => {
+    if (!audit || notificationsMarked.current) return
+    notificationsMarked.current = true
+    markAuditRead(auditId)
+  }, [audit, auditId, markAuditRead])
 
   const handleFormChange = (event) => {
     const { name, value } = event.target
@@ -153,6 +177,91 @@ export default function ExpedienteDetallePage () {
       setBusy(false)
     }
   }
+
+  const handleFormatChange = (event) => {
+    const { name, value } = event.target
+    setFormatForm((current) => ({ ...current, [name]: value }))
+  }
+
+  const handleTemplateChange = (event) => {
+    const templateId = event.target.value
+    const plantilla = availablePlantillas.find((item) => String(item.id) === templateId)
+
+    setFormatForm((current) => ({
+      ...current,
+      templateId,
+      name: current.name || plantilla?.name || '',
+    }))
+  }
+
+  const handleCreateFormato = async (event) => {
+    event.preventDefault()
+
+    if (!formatForm.name.trim() || !formatFile) {
+      toast.warning('El nombre y el archivo son obligatorios')
+      return
+    }
+
+    const fileError = validateUploadFile(formatFile)
+    if (fileError) {
+      toast.warning(fileError)
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('auditId', String(auditId))
+    if (formatForm.templateId) formData.append('templateId', formatForm.templateId)
+    formData.append('name', formatForm.name.trim())
+    if (formatForm.description.trim()) formData.append('description', formatForm.description.trim())
+    formData.append('file', formatFile)
+
+    setBusy(true)
+    try {
+      await createFormato(formData)
+      toast.success('Formato cargado correctamente')
+      setFormatForm(EMPTY_FORMAT_FORM)
+      setFormatFile(null)
+      await reload()
+    } catch (error) {
+      toast.error(error.message || 'No se pudo cargar el formato')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDeleteFormato = async () => {
+    setBusy(true)
+    try {
+      await deleteFormato(deleteFormatTarget.id)
+      toast.success('Formato eliminado correctamente')
+      setDeleteFormatTarget(null)
+      await reload()
+    } catch (error) {
+      toast.error(error.message || 'No se pudo eliminar el formato')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDownloadFormato = async (formato) => {
+    try {
+      await downloadFormato(formato.id, formato.originalName)
+    } catch (error) {
+      toast.error(error.message || 'No se pudo descargar el formato')
+    }
+  }
+
+  const handleDownloadCedula = async (cedula) => {
+    try {
+      await downloadCedula(cedula.id, cedula.originalName || `cedula-${cedula.code}`)
+    } catch (error) {
+      toast.error(error.message || 'No se pudo descargar la cédula')
+    }
+  }
+
+  const canDeleteFormato = (formato) => (
+    GLOBAL_AUDIT_ROLES.includes(user?.rol) || formato.uploadedById === user?.id
+  )
 
   if (loading) return <Loading />
 
@@ -378,7 +487,7 @@ export default function ExpedienteDetallePage () {
                 <tr>
                   <th>Código</th>
                   <th>Descripción</th>
-                  <th>PDF</th>
+                  <th>Archivo</th>
                   <th>Creada</th>
                 </tr>
               </thead>
@@ -392,12 +501,131 @@ export default function ExpedienteDetallePage () {
                   <tr key={cedula.id}>
                     <td>{cedula.code}</td>
                     <td>{cedula.description || '—'}</td>
-                    <td>{cedula.pdfPath || '—'}</td>
+                    <td>
+                      {cedula.fileName ? (
+                        <Button size="sm" variant="outline-primary" onClick={() => handleDownloadCedula(cedula)}>
+                          <i className="bx bx-download me-1"></i>{cedula.originalName || 'Descargar'}
+                        </Button>
+                      ) : (cedula.pdfPath || '—')}
+                    </td>
                     <td>{formatDate(cedula.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'formatos' && (
+        <div className="row g-3">
+          {can('formatos', 'create') && (
+            <div className="col-12 col-xl-4">
+              <form className="card-cet p-3" onSubmit={handleCreateFormato}>
+                <h6 className="section-title mb-3">Cargar formato</h6>
+                <Row className="g-3">
+                  <Col xs={12}>
+                    <Form.Group controlId="formatoTemplate">
+                      <Form.Label>Plantilla base (opcional)</Form.Label>
+                      <Form.Select name="templateId" value={formatForm.templateId} onChange={handleTemplateChange}>
+                        <option value="">Sin plantilla</option>
+                        {availablePlantillas.map((plantilla) => (
+                          <option key={plantilla.id} value={plantilla.id}>{plantilla.name}</option>
+                        ))}
+                      </Form.Select>
+                    </Form.Group>
+                  </Col>
+                  <Col xs={12}>
+                    <Form.Group controlId="formatoName">
+                      <Form.Label>Nombre</Form.Label>
+                      <Form.Control name="name" value={formatForm.name} onChange={handleFormatChange} maxLength={150} required />
+                    </Form.Group>
+                  </Col>
+                  <Col xs={12}>
+                    <Form.Group controlId="formatoDescription">
+                      <Form.Label>Descripción</Form.Label>
+                      <Form.Control
+                        as="textarea"
+                        rows={2}
+                        name="description"
+                        value={formatForm.description}
+                        onChange={handleFormatChange}
+                        maxLength={500}
+                      />
+                    </Form.Group>
+                  </Col>
+                  <Col xs={12}>
+                    <Form.Group controlId="formatoFile">
+                      <Form.Label>Archivo</Form.Label>
+                      <Form.Control
+                        type="file"
+                        accept=".pdf,.doc,.docx,.xls,.xlsx"
+                        onChange={(event) => setFormatFile(event.target.files?.[0] || null)}
+                        required
+                      />
+                      <Form.Text>PDF, Word o Excel. Máximo 10 MB.</Form.Text>
+                    </Form.Group>
+                  </Col>
+                  <Col xs={12}>
+                    <Button type="submit" variant="primary" className="w-100" disabled={busy}>
+                      <i className="bx bx-upload me-1"></i>{busy ? 'Cargando...' : 'Cargar formato'}
+                    </Button>
+                  </Col>
+                </Row>
+              </form>
+            </div>
+          )}
+
+          <div className={can('formatos', 'create') ? 'col-12 col-xl-8' : 'col-12'}>
+            <div className="card-cet">
+              <div className="card-header-cet">
+                <h6 className="section-title mb-0">Formatos del expediente</h6>
+              </div>
+              <div className="table-responsive">
+                <table className="table table-cet align-middle">
+                  <thead>
+                    <tr>
+                      <th>Nombre</th>
+                      <th>Plantilla</th>
+                      <th>Archivo</th>
+                      <th>Subido por</th>
+                      <th>Creado</th>
+                      <th className="text-end">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {formatos.length === 0 && (
+                      <tr>
+                        <td colSpan="6" className="text-center text-muted py-4">Sin formatos cargados</td>
+                      </tr>
+                    )}
+                    {formatos.map((formato) => (
+                      <tr key={formato.id}>
+                        <td>
+                          <span className="fw-medium">{formato.name}</span>
+                          {formato.description && <div className="small text-muted">{formato.description}</div>}
+                        </td>
+                        <td>{formato.plantilla?.name || '—'}</td>
+                        <td>
+                          <Button size="sm" variant="outline-primary" onClick={() => handleDownloadFormato(formato)}>
+                            <i className="bx bx-download me-1"></i>{formato.originalName || 'Descargar'}
+                          </Button>
+                        </td>
+                        <td>{formato.uploadedBy?.name || '—'}</td>
+                        <td>{formatDate(formato.createdAt)}</td>
+                        <td className="text-end">
+                          {canDeleteFormato(formato) && (
+                            <Button size="sm" variant="outline-danger" title="Eliminar" onClick={() => setDeleteFormatTarget(formato)}>
+                              <i className="bx bx-trash"></i>
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -419,6 +647,15 @@ export default function ExpedienteDetallePage () {
         busy={busy}
         onCancel={() => setDeleteExpediente(false)}
         onConfirm={handleDeleteExpediente}
+      />
+
+      <ConfirmModal
+        show={Boolean(deleteFormatTarget)}
+        title="Eliminar formato"
+        message={`¿Confirma que desea eliminar el formato ${deleteFormatTarget?.name || ''}?`}
+        busy={busy}
+        onCancel={() => setDeleteFormatTarget(null)}
+        onConfirm={handleDeleteFormato}
       />
     </>
   )

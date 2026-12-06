@@ -10,10 +10,12 @@ import Loading from '../../components/Loading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
-import { createAuditoria, deleteAuditoria, listAuditorias } from '../../api/auditorias.js'
+import { createAuditoria, deleteAuditoria, listAuditorias, listMyAuditorias } from '../../api/auditorias.js'
 import { listEntes } from '../../api/entes.js'
 import { listAuditoriaTypes } from '../../api/types.js'
-import { formatDate } from '../../utils/format.js'
+import { listUserOptions } from '../../api/users.js'
+import { auditRoleLabel, formatDate } from '../../utils/format.js'
+import { GLOBAL_AUDIT_ROLES } from '../../utils/permissions.js'
 
 const EMPTY_FORM = {
   auditNumber: '',
@@ -23,29 +25,35 @@ const EMPTY_FORM = {
   status: 'EN_CURSO',
 }
 
+const EMPTY_TEAM_FORM = { idUser: '', rol: 'COORDINADOR' }
+const AUDITORIA_ROLES = ['COORDINADOR', 'AUDITOR', 'ASISTENTE', 'SUPERVISOR']
 const STATUS_OPTIONS = ['EN_CURSO', 'CERRADA', 'SUSPENDIDA']
 
-export default function ExpedientesPage () {
-  const { can } = useAuth()
+export default function ExpedientesPage ({ mine = false }) {
+  const { user, can } = useAuth()
   const [entes, setEntes] = useState([])
   const [types, setTypes] = useState([])
+  const [users, setUsers] = useState([])
   const [filters, setFilters] = useState({ status: '', entityId: '', typeId: '' })
   const { data, loading, reload } = useResource(
-    () => listAuditorias(filters),
-    [filters],
+    () => (mine ? listMyAuditorias() : listAuditorias(filters)),
+    [filters, mine],
     { onError: (error) => toast.error(error.message || 'No se pudieron cargar los expedientes') },
   )
   const rows = data || []
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState(EMPTY_FORM)
+  const [team, setTeam] = useState([])
+  const [teamForm, setTeamForm] = useState(EMPTY_TEAM_FORM)
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
 
   useEffect(() => {
-    Promise.all([listEntes(), listAuditoriaTypes()])
-      .then(([enteRows, typeRows]) => {
+    Promise.all([listEntes(), listAuditoriaTypes(), listUserOptions()])
+      .then(([enteRows, typeRows, userRows]) => {
         setEntes(enteRows)
         setTypes(typeRows)
+        setUsers(userRows)
       })
       .catch((error) => toast.error(error.message || 'No se pudieron cargar los catálogos'))
   }, [])
@@ -58,6 +66,45 @@ export default function ExpedientesPage () {
   const handleChange = (event) => {
     const { name, value } = event.target
     setForm((current) => ({ ...current, [name]: value }))
+  }
+
+  const openCreate = () => {
+    setForm(EMPTY_FORM)
+    setTeam([])
+    setTeamForm(EMPTY_TEAM_FORM)
+    setShowCreate(true)
+  }
+
+  const closeCreate = () => {
+    setShowCreate(false)
+    setTeam([])
+    setTeamForm(EMPTY_TEAM_FORM)
+  }
+
+  const handleAddTeamMember = () => {
+    if (!teamForm.idUser) {
+      toast.warning('Seleccione un usuario para asignar')
+      return
+    }
+
+    const idUser = Number(teamForm.idUser)
+
+    if (team.some((member) => member.idUser === idUser)) {
+      toast.warning('Ese usuario ya está en el equipo')
+      return
+    }
+
+    setTeam((current) => [...current, { idUser, rol: teamForm.rol }])
+    setTeamForm((current) => ({ ...current, idUser: '' }))
+  }
+
+  const handleRemoveTeamMember = (idUser) => {
+    setTeam((current) => current.filter((member) => member.idUser !== idUser))
+  }
+
+  const userLabel = (idUser) => {
+    const found = users.find((item) => item.id === idUser)
+    return found ? `${found.name} (${found.ci})` : `Usuario ${idUser}`
   }
 
   const handleSubmit = async (event) => {
@@ -76,10 +123,10 @@ export default function ExpedientesPage () {
         typeId: Number(form.typeId),
         startDate: form.startDate || undefined,
         status: form.status,
+        team,
       })
       toast.success('Expediente creado correctamente')
-      setShowCreate(false)
-      setForm(EMPTY_FORM)
+      closeCreate()
       await reload()
     } catch (error) {
       toast.error(error.message || 'No se pudo crear el expediente')
@@ -135,14 +182,18 @@ export default function ExpedientesPage () {
 
   return (
     <>
-      <PageHeader title="Expedientes" subtitle="Auditorías registradas y su estado">
-        {can('expedientes', 'create') && (
-          <Button variant="primary" onClick={() => { setForm(EMPTY_FORM); setShowCreate(true) }}>
+      <PageHeader
+        title={mine ? 'Mis auditorías' : 'Expedientes'}
+        subtitle={mine ? 'Expedientes donde estás asignado' : 'Auditorías registradas y su estado'}
+      >
+        {!mine && can('expedientes', 'create') && (
+          <Button variant="primary" onClick={openCreate}>
             <i className="bx bx-plus me-1"></i>Nuevo expediente
           </Button>
         )}
       </PageHeader>
 
+      {!mine && (
       <div className="card-cet p-3 mb-3">
         <Row className="g-2 align-items-end">
           <Col xs={12} md={3}>
@@ -184,18 +235,19 @@ export default function ExpedientesPage () {
           </Col>
         </Row>
       </div>
+      )}
 
       <DataTable
         columns={columns}
         rows={rows}
         searchPlaceholder="Buscar por número, ente o tipo"
-        emptyMessage="No hay expedientes que coincidan con los filtros."
+        emptyMessage={mine ? 'No tienes auditorías asignadas.' : 'No hay expedientes que coincidan con los filtros.'}
       />
 
       <FormModal
         show={showCreate}
         title="Nuevo expediente"
-        onHide={() => setShowCreate(false)}
+        onHide={closeCreate}
         onSubmit={handleSubmit}
         busy={busy}
         submitLabel="Crear expediente"
@@ -245,6 +297,78 @@ export default function ExpedientesPage () {
               </Form.Select>
             </Form.Group>
           </Col>
+
+          <Col xs={12}>
+            <hr className="my-1" />
+            <h6 className="section-title mb-1">Equipo de auditoría</h6>
+            <p className="text-muted small mb-2">
+              Asigne coordinador, auditores, asistentes o supervisores. Recibirán una notificación al crear el expediente.
+            </p>
+          </Col>
+          <Col xs={12} md={5}>
+            <Form.Select
+              aria-label="Usuario a asignar"
+              value={teamForm.idUser}
+              onChange={(event) => setTeamForm((current) => ({ ...current, idUser: event.target.value }))}
+            >
+              <option value="">Seleccione un usuario</option>
+              {users
+                .filter((candidate) => !team.some((member) => member.idUser === candidate.id))
+                .map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name} ({candidate.ci})
+                  </option>
+                ))}
+            </Form.Select>
+          </Col>
+          <Col xs={7} md={4}>
+            <Form.Select
+              aria-label="Rol en la auditoría"
+              value={teamForm.rol}
+              onChange={(event) => setTeamForm((current) => ({ ...current, rol: event.target.value }))}
+            >
+              {AUDITORIA_ROLES.map((role) => (
+                <option key={role} value={role}>{auditRoleLabel(role)}</option>
+              ))}
+            </Form.Select>
+          </Col>
+          <Col xs={5} md={3}>
+            <Button type="button" variant="outline-primary" className="w-100" onClick={handleAddTeamMember}>
+              <i className="bx bx-user-plus me-1"></i>Agregar
+            </Button>
+          </Col>
+
+          {team.length > 0 && (
+            <Col xs={12}>
+              <ul className="list-group">
+                {team.map((member) => (
+                  <li key={member.idUser} className="list-group-item d-flex align-items-center justify-content-between py-2">
+                    <span>
+                      <span className="fw-medium">{userLabel(member.idUser)}</span>
+                      <span className="badge bg-label-primary ms-2">{auditRoleLabel(member.rol)}</span>
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline-danger"
+                      title="Quitar"
+                      onClick={() => handleRemoveTeamMember(member.idUser)}
+                    >
+                      <i className="bx bx-x"></i>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Col>
+          )}
+
+          {!GLOBAL_AUDIT_ROLES.includes(user?.rol) && (
+            <Col xs={12}>
+              <p className="text-muted small mb-0">
+                Como creador, quedarás asignado automáticamente como Coordinador si no te incluyes en el equipo.
+              </p>
+            </Col>
+          )}
         </Row>
       </FormModal>
 

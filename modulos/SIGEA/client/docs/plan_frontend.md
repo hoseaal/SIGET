@@ -6,11 +6,13 @@ Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
 - **Ubicación del cliente:** `modulos/SIGEA/client`
 - **API:** `modulos/SIGEA/server` (Express + Prisma + MySQL)
 - **Alcance:** MVP con los módulos Usuarios, Entes, Expedientes (auditorías), Solicitudes y
-  Ratificación, y Cédulas, con control de acceso por roles a través del token JWT.
-- **Estado (2026-12-04):** Fase 0 completada y verificada; Fases 1–7 implementadas; Fase 8 parcial
-  (lint/build, matriz de permisos y documentación de despliegue listos; falta QA manual por rol).
-  Se completaron la alineación visual con RRHH, el perfil propio, la consistencia de estados de
-  solicitudes, la agrupación por expediente y la página 404. Ver §15.
+  Ratificación, Cédulas, Plantillas, Formatos del expediente y Notificaciones, con control de acceso
+  por roles y por asignación a través del token JWT.
+- **Estado (2026-12-06):** Fases 1–7 implementadas; Fase 8 parcial (lint/build, matriz de permisos y
+  documentación de despliegue listos; falta QA manual por rol). Se completaron la alineación visual
+  con RRHH, el perfil propio, la consistencia de estados de solicitudes, la agrupación por
+  expediente, la página 404, la asignación de equipo al crear el expediente, las notificaciones
+  persistentes, la vista “Mis auditorías” y la carga/descarga de archivos PDF/Word/Excel. Ver §15.
 
 ---
 
@@ -27,14 +29,17 @@ Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
 |---|---|
 | Usuarios | Listado, alta, edición (nombre/rol), cambio de contraseña, eliminación |
 | Entes | Listado, alta, edición, eliminación con validación de dependencias |
-| Expedientes | Listado con filtros, alta, edición, detalle con equipo, solicitudes y cédulas |
+| Expedientes | Listado con filtros, alta con equipo, edición, detalle con equipo, solicitudes, cédulas y formatos; vista “Mis auditorías” |
 | Solicitudes y ratificación | Alta con detalles múltiples, respuesta, ratificación 1 y 2, derivación |
-| Cédulas | Listado global/por expediente, alta, edición y eliminación de metadatos |
+| Cédulas | Listado global/por expediente, alta, edición, eliminación y archivo adjunto |
+| Plantillas | Catálogo de formatos por tipo de auditoría con carga y descarga |
+| Formatos del expediente | Carga, listado, descarga y eliminación de formatos diligenciados |
+| Notificaciones | Campana con no leídas, marcar una/todas/por expediente y enlace al detalle |
 | Sesión | Login con cédula y contraseña, cierre de sesión, expiración de token |
 | Roles | Matriz de permisos por módulo y acción, menú y rutas protegidas, página 403 |
 
-**Fuera de alcance:** carga/descarga de archivos PDF de cédulas, notificaciones por correo,
-reportes/exportación, recuperación de contraseña, auditoría de cambios (bitácora).
+**Fuera de alcance:** notificaciones por correo, reportes/exportación, recuperación de contraseña,
+auditoría de cambios (bitácora) y edición en línea de documentos.
 
 ## 3. Stack y versiones
 
@@ -95,30 +100,41 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 | PUT | `/api/solicitudes/detalles/:id/responder` | Responder detalle |
 | POST | `/api/solicitudes/detalles/:id/ratificar` | Ratificar detalle |
 
-### 4.4 Endpoints de la Fase 0
+### 4.4 Endpoints de módulos y asignaciones
 
-| Método | Ruta | Roles |
+| Método | Ruta | Roles / uso |
 |---|---|---|
 | GET | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
+| GET | `/api/users/options` | Autenticado; selector de equipo |
 | POST | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL |
 | PUT | `/api/users/:id` | DIRECTOR, JEFE_DIVISION_GENERAL |
 | PUT | `/api/users/:id/password` | DIRECTOR, JEFE_DIVISION_GENERAL |
 | DELETE | `/api/users/:id` | DIRECTOR |
 | GET | `/api/auditoria-types` | Autenticado |
 | POST | `/api/auditoria-types` | DIRECTOR, JEFE_DIVISION_GENERAL |
-| GET | `/api/cedulas?auditId=` | Autenticado |
-| POST | `/api/cedulas` | Según matriz |
-| PUT | `/api/cedulas/:id` | Según matriz |
-| DELETE | `/api/cedulas/:id` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
+| GET | `/api/auditorias?status=&entityId=&typeId=` | Autenticado; filtrado por asignación |
+| GET | `/api/auditorias/mine` | Autenticado; solo auditorías asignadas |
+| GET | `/api/auditorias/:id` | Autenticado; global o asignado |
+| GET | `/api/solicitudes?auditId=&status=` | Autenticado; filtrado por asignación |
+| GET/POST/PUT/DELETE | `/api/cedulas?auditId=` | Según matriz y asignación |
+| GET | `/api/cedulas/:id/file` | Descarga autenticada |
+| GET/POST/DELETE | `/api/plantillas?typeId=` | Lectura autenticada; escritura global |
+| GET | `/api/plantillas/:id/file` | Descarga autenticada |
+| GET/POST/DELETE | `/api/formatos?auditId=` | Asignados cargan; autor o global elimina |
+| GET | `/api/formatos/:id/file` | Descarga con acceso a la auditoría |
+| GET | `/api/notifications` | Autenticado; `items` y `unread` |
+| PATCH | `/api/notifications/:id/read` | Autenticado |
+| PATCH | `/api/notifications/read-all` | Autenticado |
+| PATCH | `/api/notifications/audit/:auditId/read` | Autenticado |
 | GET | `/api/auditorias/:id/team` | Autenticado |
 | POST/DELETE | `/api/auditorias/:id/team` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
 
-Filtros añadidos: `GET /api/auditorias?status=&entityId=&typeId=` y
-`GET /api/solicitudes?auditId=&status=`.
+`POST /api/auditorias` acepta `team: [{ idUser, rol }]`; el creador operativo se agrega como
+`COORDINADOR` si no viene en el arreglo. Cada asignación genera una notificación persistente.
 
 ## 5. Matriz de roles
 
-V = ver, C = crear, E = editar, X = eliminar, R = responder, T = ratificar.
+V = ver, C = crear, E = editar, X = eliminar, R = responder, T = ratificar, L = marcar leída.
 
 | Módulo | DIRECTOR | JEFE_DIV | SUPERVISOR | ABOGADO | ANALISTA | AUDITOR | ASISTENTE | AUXILIAR |
 |---|---|---|---|---|---|---|---|---|
@@ -126,7 +142,10 @@ V = ver, C = crear, E = editar, X = eliminar, R = responder, T = ratificar.
 | Entes | V·C·E·X | V·C·E·X | V·C·E | V | V·C·E | V | V | V |
 | Expedientes | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·E | V | V |
 | Solicitudes | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R | V·R | V·R | V |
-| Cédulas | V·C·E·X | V·C·E·X | V·C·E·X | V·C·E | V·C | V·C | V | V |
+| Cédulas | V·C·E·X | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·C·E | V·C·E |
+| Plantillas | V·C·X | V·C·X | V·C·X | V | V | V | V | V |
+| Formatos | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X |
+| Notificaciones | V·L | V·L | V·L | V·L | V·L | V·L | V·L | V·L |
 
 Reglas adicionales:
 
@@ -138,6 +157,9 @@ Reglas adicionales:
   matriz en `src/utils/permissions.js` para menú, rutas y botones.
 - La matriz del backend vive en `server/src/config/permissions.js` y una prueba automatizada la
   compara contra `client/src/utils/permissions.js` para evitar desalineaciones.
+- `DIRECTOR`, `JEFE_DIVISION_GENERAL` y `SUPERVISOR` tienen visibilidad global; el resto solo ve
+  expedientes, solicitudes, cédulas y formatos de auditorías donde esté asignado. El frontend usa
+  `GLOBAL_AUDIT_ROLES` y el backend vuelve a validar con `auditAccess.js`.
 
 ## 6. Estructura del cliente
 
@@ -161,7 +183,10 @@ modulos/SIGEA/client/
     │   ├── auditorias.js          # incluye equipo
     │   ├── types.js
     │   ├── solicitudes.js
-    │   └── cedulas.js
+    │   ├── cedulas.js
+    │   ├── plantillas.js
+    │   ├── formatos.js
+    │   └── notifications.js
     ├── context/
     │   ├── AuthContext.jsx
     │   └── NotificationContext.jsx
@@ -185,7 +210,8 @@ modulos/SIGEA/client/
     │   └── Loading.jsx
     ├── utils/
     │   ├── helpFetch.js
-    │   ├── permissions.js         # matriz + NAV_SECTIONS
+    │   ├── permissions.js         # matriz + NAV_SECTIONS + GLOBAL_AUDIT_ROLES
+    │   ├── files.js               # validación de PDF/Word/Excel y 10 MB
     │   ├── format.js
     │   └── greeting.js
     └── pages/
@@ -200,7 +226,8 @@ modulos/SIGEA/client/
         ├── expedientes/ExpedientesPage.jsx
         ├── expedientes/ExpedienteDetallePage.jsx
         ├── solicitudes/SolicitudesPage.jsx
-        └── cedulas/CedulasPage.jsx
+        ├── cedulas/CedulasPage.jsx
+        └── plantillas/PlantillasPage.jsx
 ```
 
 **Diferencia con el diseño inicial:** los formularios se resuelven con `FormModal` embebido en cada
@@ -249,13 +276,20 @@ todas las notificaciones de SIGEA.
 
 ### 7.4 Expedientes (auditorías)
 
-- Listado con filtros por ente, tipo y estado; badges EN_CURSO/CERRADA/SUSPENDIDA.
-- Alta: `auditNumber`, ente (select), tipo (select del catálogo), fechas y estado.
+- Listado con filtros por ente, tipo y estado; badges EN_CURSO/CERRADA/SUSPENDIDA. La ruta
+  `/mis-auditorias` reutiliza el listado en modo `mine` y solo trae las asignadas al usuario.
+- Alta: `auditNumber`, ente (select), tipo (select del catálogo), fechas, estado y equipo inicial
+  (`team[]`) con selector de usuarios (`GET /api/users/options`). El creador operativo se agrega como
+  COORDINADOR y cada asignado recibe notificación.
 - Detalle `/expedientes/:id` con pestañas:
   - **Datos:** edición de estado, fechas y relaciones.
   - **Equipo:** usuarios asignados con rol de auditoría (COORDINADOR/AUDITOR/ASISTENTE/SUPERVISOR).
   - **Solicitudes:** solicitudes del expediente con acceso a responder/ratificar.
-  - **Cédulas:** cédulas del expediente con alta/edición/baja.
+  - **Cédulas:** cédulas del expediente con alta/edición/baja y archivo adjunto.
+  - **Formatos:** carga, descarga y eliminación de formatos diligenciados; marca leídas las
+    notificaciones del expediente al abrir el detalle.
+- Roles operativos solo pueden abrir expedientes donde estén asignados; el 403 se muestra con el
+  mismo patrón de errores del cliente.
 
 ### 7.5 Solicitudes y ratificación
 
@@ -273,16 +307,17 @@ todas las notificaciones de SIGEA.
 ### 7.6 Cédulas
 
 - Listado global y filtrado por expediente.
-- Alta/edición: expediente, `code`, `description`.
-- `pdfPath` se muestra como referencia de solo lectura (la carga de PDF queda fuera del MVP).
+- Alta/edición: expediente, `code`, `description` y archivo PDF/Word/Excel de hasta 10 MB.
+- Descarga autenticada por `GET /api/cedulas/:id/file`; se muestra el nombre original y el tamaño.
 - Eliminar con confirmación.
 
 ### 7.7 Dashboard
 
-- Banner de bienvenida con degradado y 5 tarjetas KPI con iconos `bg-label-*`: entes, expedientes
-  en curso, solicitudes pendientes, solicitudes vencidas y cédulas.
+- Banner de bienvenida con degradado y 6 tarjetas KPI con iconos `bg-label-*`: entes, expedientes
+  en curso, solicitudes pendientes, solicitudes vencidas, cédulas y “Mis auditorías”.
 - Tabla de próximos vencimientos y listados recientes con el mismo estilo Sneat del resto.
-- Los cálculos se hacen en cliente a partir de los listados del MVP.
+- Los cálculos se hacen en cliente a partir de los listados del MVP; “Mis auditorías” usa
+  `GET /api/auditorias/mine`.
 
 ### 7.8 Mi perfil
 
@@ -295,6 +330,19 @@ todas las notificaciones de SIGEA.
 - El guardado del nombre usa `PUT /api/auth/profile` y actualiza el usuario en `AuthContext`, por lo
   que el saludo de la navbar y el avatar reflejan el cambio al instante.
 - No incluye carga de foto/avatar ni edición de cédula o rol en esta iteración.
+
+### 7.9 Plantillas, formatos y notificaciones
+
+- **Plantillas** (`/plantillas`): listado por tipo de auditoría, alta con nombre, tipo y archivo,
+  descarga autenticada y eliminación. Solo DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR ven las
+  acciones de escritura; el resto accede en lectura.
+- **Formatos del expediente:** pestaña del detalle con formulario de carga (plantilla opcional del
+  mismo tipo, nombre y archivo), tabla con autor/fecha/tamaño, descarga y eliminación para el autor o
+  roles globales. La carga exige asignación a la auditoría.
+- **Notificaciones:** `NotificationContext` combina las alertas de solicitudes con las notificaciones
+  persistentes (`GET /api/notifications`, polling de 60 s). La campana muestra el total no leído,
+  permite marcar una, todas o las de un expediente, y al hacer clic navega a `/expedientes/:id`.
+- `utils/files.js` valida extensión MIME y tamaño antes de enviar; el backend repite la validación.
 
 ## 8. Flujos clave
 
@@ -342,10 +390,11 @@ todas las notificaciones de SIGEA.
 | 3 | Módulo Entes | 1.5 | Completada |
 | 4 | Expedientes: listado, filtros, alta, detalle y equipo | 3 | Completada |
 | 5 | Solicitudes y ratificación | 3 | Completada (agrupación, historial y estados sincronizados) |
-| 6 | Cédulas | 1 | Completada |
+| 6 | Cédulas | 1 | Completada (incluye archivo adjunto) |
 | 7 | Dashboard, alineación visual con RRHH, notificaciones, contraseña y perfil propio | 2 | Completada (ajustes responsive aplicados; validación visual final pendiente) |
+| 7b | Asignaciones, “Mis auditorías”, notificaciones persistentes, plantillas y formatos | 3 | Completada |
 | 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial (lint/build, matriz y despliegue listos; QA manual pendiente) |
-| **Total** | | **~18–19 días** | |
+| **Total** | | **~21–22 días** | |
 
 ### Checklist por fase
 
@@ -360,7 +409,7 @@ todas las notificaciones de SIGEA.
 - [x] Guards aplicados a rutas de escritura existentes.
 - [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
 - [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
-- [x] `npm test` del backend en verde (69/69), incluyendo schemas, matriz de permisos y estados de solicitud.
+- [x] `npm test` del backend en verde (77/77), incluyendo schemas, matriz de permisos, equipo y estados de solicitud.
 
 **Fase 1 — Scaffold** ✅
 
@@ -388,6 +437,11 @@ todas las notificaciones de SIGEA.
 - [x] `useResource` compartido por páginas de listado y detalle de expediente.
 - [x] Ajustes responsive para menú, cabeceras, tabs y tablas (validación visual final pendiente).
 - [x] Mensajes de sesión expirada y errores de red.
+- [x] Alta de expediente con selector de equipo y notificación a cada asignado.
+- [x] Rutas `/mis-auditorias` y `/plantillas`; enlaces en el sidebar.
+- [x] Campana con no leídas persistentes, marcar una/todas/por expediente y navegación.
+- [x] Carga/descarga de cédulas, plantillas y formatos con validación de archivo.
+- [x] KPIs de “Mis auditorías” en el dashboard.
 
 **Fase 8 — QA y entrega**
 
@@ -408,8 +462,11 @@ todas las notificaciones de SIGEA.
 7. Campana de notificaciones y cambio de contraseña propia disponibles para todos los roles.
 8. “Mi perfil” disponible para todos; el nombre solo es editable por DIRECTOR,
    JEFE_DIVISION_GENERAL y SUPERVISOR, y el backend rechaza al resto con 403.
-9. `npm run lint`, `npm run build` y el smoke de integración en verde.
-10. Documentación del plan y del backend actualizada.
+9. Asignación de equipo y visibilidad por asignación funcionan; roles globales ven todo.
+10. Cédulas, plantillas y formatos se cargan/descargan con validación de tipo y tamaño.
+11. Notificaciones persistentes sobreviven a la recarga y se pueden marcar como leídas.
+12. `npm run lint`, `npm run build` y el smoke de integración en verde.
+13. Documentación del plan y del backend actualizada.
 
 ## 11. Pruebas manuales por rol
 
@@ -424,8 +481,13 @@ todas las notificaciones de SIGEA.
 | Cambiar estado de expediente | AUDITOR | Permitido |
 | Responder solicitud | ASISTENTE | Permitido |
 | Ratificar solicitud | AUXILIAR | Botón oculto / 403 |
-| Crear cédula | AUDITOR | Permitido |
-| Eliminar cédula | ANALISTA | Botón oculto / 403 |
+| Crear cédula | AUDITOR asignado | Permitido; en auditoría ajena → 403 |
+| Eliminar cédula | ANALISTA | Permitido solo con acceso y según la matriz |
+| Ver “Mis auditorías” | AUDITOR asignado | Lista solo sus expedientes |
+| Abrir expediente ajeno por URL | AUDITOR no asignado | 403 |
+| Cargar formato | ASISTENTE asignado | Permitido; archivo PDF/Word/Excel ≤ 10 MB |
+| Descargar plantilla | Cualquier rol autenticado | Descarga el archivo con el nombre original |
+| Marcar notificación leída | Cualquier rol autenticado | Baja el contador y persiste al recargar |
 | Cambiar contraseña propia | Cualquier rol autenticado | Modal valida la actual y muestra toast de éxito |
 | Editar nombre propio | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR | Guarda con `PUT /api/auth/profile` y actualiza navbar |
 | Editar nombre propio | ABOGADO, ANALISTA, AUDITOR, ASISTENTE, AUXILIAR | Campo en solo lectura; intento directo a la API → 403 |
@@ -480,17 +542,19 @@ npm run startsigea     # cliente SIGEA
 
 ## 15. Estado de implementación y brechas
 
-### 15.1 Verificado (2026-12-04)
+### 15.1 Verificado (2026-12-06)
 
-- Backend: `npm test` 69/69 (schemas, matriz de permisos y agregación de estados de solicitud).
-- Cliente: `npm run lint` sin errores y `npm run build` correcto (388 módulos).
+- Backend: `npm test` 77/77 (schemas, matriz de permisos, equipo y agregación de estados).
+- Cliente: `npm run lint` sin errores y `npm run build` correcto (393 módulos).
 - Alineación visual con RRHH completada: `AuthWrapper`, `page-auth.css`, `Sidebar`, `Navbar`,
   `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
 - Sidebar con secciones y `Sistema → Configuración`; “Mi perfil” con edición de nombre por rol y
   cambio de contraseña; “Usuarios” movido a `/configuracion/usuarios` con redirección desde
-  `/usuarios`.
-- Integración real mediante Vite (5175) y proxy: login DIRECTOR, listados, CRUD de cédulas y
-  alta/baja de equipo.
+  `/usuarios`; entradas “Mis auditorías” y “Plantillas”.
+- Integración real mediante Vite (5175) y proxy: login DIRECTOR, listados, CRUD de cédulas,
+  alta/baja de equipo, carga de cédulas/plantillas/formatos, notificaciones y vista “Mis
+  auditorías”.
+- Smoke de API con asignación, notificación, descargas y limpieza de datos de prueba.
 - Datos y procesos de prueba limpiados tras la verificación.
 
 ### 15.2 Implementado con diferencias respecto al diseño
@@ -500,7 +564,7 @@ npm run startsigea     # cliente SIGEA
 | Formularios | Archivos `*Modal.jsx` por página | `FormModal` embebido en cada página |
 | Permisos en UI | `RoleGate` | `can(...)` de `AuthContext` |
 | Carga de datos | `hooks/useResource.js` | `useResource` compartido en listados y detalle |
-| Notificaciones | Campana con datos | `NotificationContext` con polling de 60 s sobre solicitudes |
+| Notificaciones | Campana con datos | `NotificationContext` con polling de 60 s sobre solicitudes y notificaciones persistentes de asignación |
 | Contraseña propia | No prevista | Modal en navbar/perfil + `PUT /api/auth/password` |
 | Perfil propio | No previsto | `/configuracion/perfil`; nombre editable por 3 roles con `PUT /api/auth/profile` |
 | Menú lateral | Lista plana por rol | Secciones (`Operación`, `Catálogos`, `Sistema`) con `Configuración` colapsable |
@@ -515,7 +579,7 @@ npm run startsigea     # cliente SIGEA
 | # | Brecha | Impacto | Acción propuesta |
 |---|---|---|---|
 | 1 | El historial no muestra el autor de respuestas/ratificaciones | Bajo | Si el MVP lo exige, agregar `userId` a `Respuesta` y `Ratificacion` con migración |
-| 2 | Cédulas y solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar los enlaces con `?auditId=` ya existentes o abrir modales desde el detalle |
+| 2 | Solicitudes sin CRUD dentro del detalle del expediente | Bajo | Usar el enlace con `?auditId=` ya existente o abrir modales desde el detalle |
 | 3 | QA manual por rol no ejecutada | Alto | Recorrer la tabla de §11, incluyendo contraseña y perfil propio |
 | 4 | Sin pruebas automatizadas de UI | Bajo | Opcional: Playwright para login, 403 y flujo de solicitud |
 
@@ -525,7 +589,7 @@ En la base de datos compartida existe un ente con id 11 ("Ministerio del Poder P
 Ciencia y Tecnología") cuyo origen se desconoce. El frontend no lo elimina automáticamente; su
 destino queda pendiente de decisión.
 
-### 15.5 Fuera de alcance (sin cambios)
+### 15.5 Fuera de alcance
 
-Carga/descarga de PDF, notificaciones por correo, reportes/exportación, recuperación de contraseña,
-bitácora de cambios y carga de foto/avatar de perfil.
+Notificaciones por correo, reportes/exportación, recuperación de contraseña, bitácora de cambios,
+edición en línea de documentos y carga de foto/avatar de perfil.

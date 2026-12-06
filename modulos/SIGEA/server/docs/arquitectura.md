@@ -15,6 +15,7 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | PUT | `/api/auth/profile` | Token + DIRECTOR, JEFE_DIVISION_GENERAL o SUPERVISOR; actualiza solo el nombre propio |
 | PUT | `/api/auth/password` | Cualquier usuario autenticado; valida la contraseña actual |
 | GET | `/api/users` | DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR |
+| GET | `/api/users/options` | Cualquier usuario autenticado; solo `id`, `name`, `ci` y `rol` |
 | POST/PUT | `/api/users` | DIRECTOR y JEFE_DIVISION_GENERAL |
 | DELETE | `/api/users/:id` | DIRECTOR |
 | PUT | `/api/users/:id/password` | DIRECTOR y JEFE_DIVISION_GENERAL |
@@ -22,17 +23,28 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | GET | `/api/entes` | Requiere token |
 | PUT | `/api/entes/:id` | Token + rol con permiso de escritura |
 | DELETE | `/api/entes/:id` | DIRECTOR y JEFE_DIVISION_GENERAL |
-| POST | `/api/auditorias` | Token + rol con permiso de escritura |
-| GET | `/api/auditorias?status=&entityId=&typeId=` | Requiere token |
-| PUT | `/api/auditorias/:id` | Token + rol con permiso de escritura |
-| DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL |
+| POST | `/api/auditorias` | Token + rol con permiso de escritura; acepta `team[]` |
+| GET | `/api/auditorias?status=&entityId=&typeId=` | Requiere token; los roles operativos solo ven auditorías asignadas |
+| GET | `/api/auditorias/mine` | Requiere token; auditorías donde el usuario está asignado |
+| GET | `/api/auditorias/:id` | Requiere token; acceso global o asignación |
+| PUT | `/api/auditorias/:id` | Token + rol con permiso de escritura y acceso a la auditoría |
+| DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL; elimina primero el equipo |
 | GET/POST/DELETE | `/api/auditorias/:id/team` | Lectura autenticada; escritura DIRECTOR, JEFE y SUPERVISOR |
 | GET/POST | `/api/auditoria-types` | Lectura autenticada; alta DIRECTOR y JEFE |
-| POST | `/api/solicitudes` | Token + rol con permiso de creación |
-| GET | `/api/solicitudes?auditId=&status=` | Requiere token |
-| PUT | `/api/solicitudes/detalles/:id/responder` | Token + rol con permiso de respuesta |
-| POST | `/api/solicitudes/detalles/:id/ratificar` | DIRECTOR, JEFE, SUPERVISOR y ABOGADO |
-| GET/POST/PUT/DELETE | `/api/cedulas?auditId=` | Lectura autenticada; escritura según matriz |
+| POST | `/api/solicitudes` | Token + rol con permiso de creación y acceso a la auditoría |
+| GET | `/api/solicitudes?auditId=&status=` | Requiere token; filtrado por asignación |
+| PUT | `/api/solicitudes/detalles/:id/responder` | Token + rol con permiso de respuesta y acceso a la auditoría |
+| POST | `/api/solicitudes/detalles/:id/ratificar` | DIRECTOR, JEFE, SUPERVISOR y ABOGADO; acceso a la auditoría |
+| GET/POST/PUT/DELETE | `/api/cedulas?auditId=` | Lectura autenticada; escritura de asignados; eliminación global |
+| GET | `/api/cedulas/:id/file` | Requiere token y acceso a la auditoría |
+| GET/POST/DELETE | `/api/plantillas?typeId=` | Lectura autenticada; alta y baja DIRECTOR, JEFE y SUPERVISOR |
+| GET | `/api/plantillas/:id/file` | Requiere token |
+| GET/POST/DELETE | `/api/formatos?auditId=` | Lectura autenticada; carga de asignados; baja del autor o dirección |
+| GET | `/api/formatos/:id/file` | Requiere token y acceso a la auditoría |
+| GET | `/api/notifications` | Requiere token; devuelve `items` y `unread` |
+| PATCH | `/api/notifications/:id/read` | Requiere token; marca una notificación propia |
+| PATCH | `/api/notifications/read-all` | Requiere token; marca todas las propias |
+| PATCH | `/api/notifications/audit/:auditId/read` | Requiere token; marca las de un expediente |
 
 El registro recibe `name`, `ci` y `password`. El inicio de sesión devuelve `{ token, user }`.
 La entrada se valida con Zod en `src/schemas/auth.schema.js`; los esquemas normalizan el nombre
@@ -52,13 +64,20 @@ contraseñas y JWT está en `src/services/auth.service.js`. El middleware de ses
 | Entes | CRUD | CRUD | V·C·E | V | V·C·E | V | V | V |
 | Auditorías | CRUD | CRUD | V·C·E | V·C·E | V·C·E | V·E | V | V |
 | Solicitudes | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R | V·R | V·R | V |
-| Cédulas | CRUD | CRUD | V·C·E·X | V·C·E | V·C | V·C | V | V |
+| Cédulas | V·C·E·X | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·C·E | V·C·E |
+| Formatos | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X |
+| Plantillas | V·C·X | V·C·X | V·C·X | V | V | V | V | V |
+| Notificaciones | V·L | V·L | V·L | V·L | V·L | V·L | V·L | V·L |
 
-(V=ver, C=crear, E=editar, X=eliminar, R=responder, T=ratificar)
+(V=ver, C=crear, E=editar, X=eliminar, R=responder, T=ratificar, L=marcar leída)
 
 La matriz vive en `src/config/permissions.js` y las rutas usan `authorize(...PERMISSIONS.modulo.accion)`.
 Una prueba en `src/config/permissions.test.js` compara esa matriz con la del cliente
-(`client/src/utils/permissions.js`) para detectar desalineaciones.
+(`client/src/utils/permissions.js`) para detectar desalineaciones. Además de la matriz, las rutas de
+expedientes, solicitudes, cédulas y formatos aplican `src/utils/auditAccess.js`: `DIRECTOR`,
+`JEFE_DIVISION_GENERAL` y `SUPERVISOR` tienen acceso global; el resto solo a auditorías donde
+aparezcan en `UsuarioAuditoria`. Las cédulas y formatos se cargan con permiso de escritura, pero el
+servicio vuelve a verificar la asignación.
 
 ### Usuarios
 
@@ -68,18 +87,33 @@ cualquier rol, evita que una cuenta se elimine a sí misma y traduce `P2002` (c�
 `P2003` (auditorías asignadas) a `409`. El registro público se mantiene limitado a
 `ASISTENTE_ADMINISTRATIVO`; la creación de cuentas con rol se hace por `/api/users`.
 
-### Tipos de auditoría y cédulas
+### Tipos de auditoría y archivos
 
 `/api/auditoria-types` expone el catálogo usado por el formulario de expedientes.
-`src/services/cedula.service.js` gestiona los metadatos (`auditId`, `code`, `description`,
-`pdfPath`) y valida que la auditoría exista. La carga de archivos PDF no forma parte del MVP.
+`src/services/cedula.service.js` gestiona `auditId`, `code`, `description`, `pdfPath` y el archivo
+adjunto (`fileName`, `originalName`, `mimeType`, `size`, `uploadedById`). Se aceptan PDF, Word y
+Excel de hasta 10 MB mediante `src/middleware/upload.middleware.js`; los archivos se guardan en
+`server/uploads/` y se descargan por endpoints autenticados, nunca por acceso público.
 
-### Equipo de auditoría y filtros
+### Equipo, asignaciones y notificaciones
 
-`/api/auditorias/:id/team` administra `UsuarioAuditoria` (roles `COORDINADOR`, `AUDITOR`,
-`ASISTENTE`, `SUPERVISOR`) e impide duplicar un usuario en la misma auditoría. Los listados
-aceptan filtros opcionales validados con Zod: auditorías por `status`, `entityId` y `typeId`;
-solicitudes por `auditId` y `status`; cédulas por `auditId`.
+`/api/auditorias` acepta un arreglo `team` con `{ idUser, rol }` al crear el expediente. Los roles
+de auditoría son `COORDINADOR`, `AUDITOR`, `ASISTENTE` y `SUPERVISOR`; no se permite duplicar un
+usuario. Si el creador es un rol operativo y no se incluye, se agrega automáticamente como
+`COORDINADOR`. Cada asignación crea una `Notificacion` persistente con estado `leidaAt`.
+`/api/auditorias/:id/team` agrega o elimina integrantes después del alta y vuelve a notificar al
+nuevo asignado.
+
+Los listados aceptan filtros opcionales validados con Zod: auditorías por `status`, `entityId` y
+`typeId`; solicitudes por `auditId` y `status`; cédulas y formatos por `auditId`; plantillas por
+`typeId`. `GET /api/auditorias/mine` devuelve solo las auditorías asignadas al usuario actual.
+
+### Formatos y plantillas
+
+`PlantillaFormato` almacena los formatos base por tipo de auditoría; dirección, jefatura y
+supervisión los cargan y eliminan. `FormatoExpediente` almacena los formatos diligenciados de cada
+expediente, opcionalmente vinculados a una plantilla del mismo tipo. Los usuarios asignados pueden
+cargar formatos y cédulas; solo quien subió el formato o un rol global puede eliminarlo.
 
 ### Entes
 
@@ -91,10 +125,13 @@ devuelve la violación de clave foránea (`P2003`).
 
 ### Auditorías
 
-`src/schemas/auditoria.schema.js` valida `auditNumber`, `entityId` y `typeId`, fechas opcionales
-y el enum `StatusAuditoria`. La lógica vive en `src/services/auditoria.service.js`: `GET` incluye
-`ente` y `tipo`; `PUT` permite cambiar `status`, `endDate` y el resto de campos, validando que
-`endDate` no sea anterior a `startDate`.
+`src/schemas/auditoria.schema.js` valida `auditNumber`, `entityId`, `typeId`, fechas opcionales,
+el enum `StatusAuditoria` y `team[]`. La lógica vive en `src/services/auditoria.service.js`:
+`POST` crea el expediente y su equipo en una transacción, creando notificaciones; `GET` incluye
+`ente`, `tipo` y la asignación del usuario; `PUT` permite cambiar `status`, `endDate` y el resto de
+campos, validando que `endDate` no sea anterior a `startDate`; `DELETE` elimina primero el equipo
+para no violar la clave foránea y conserva la protección cuando existen solicitudes, cédulas o
+formatos.
 
 ### Solicitudes
 
@@ -139,14 +176,25 @@ Flujo de una petición: ruta → controlador → servicio → esquema Zod / Pris
 ## Persistencia y datos existentes
 
 Prisma y la base de datos existentes se conservan. El esquema y las migraciones incluyen los
-modelos de catálogos, auditorías y solicitudes usados por los módulos actuales. No se borraron
-tablas ni registros. El seeder solo permite crear la cuenta inicial DIRECTOR:
-configura `DIRECTOR_NAME`, `DIRECTOR_CI` y `DIRECTOR_PASSWORD` en `.env` y ejecuta
-`npm run db:seed`.
+modelos de catálogos, auditorías, solicitudes, notificaciones, plantillas y formatos usados por los
+módulos actuales. La migración `20261205000000_asignaciones_notificaciones_formatos` agrega los
+campos de archivo a `Cedula`, la unicidad de `UsuarioAuditoria` y las tablas `Notificacion`,
+`PlantillaFormato` y `FormatoExpediente`. No se borraron tablas ni registros. El seeder solo permite
+crear la cuenta inicial DIRECTOR: configura `DIRECTOR_NAME`, `DIRECTOR_CI` y `DIRECTOR_PASSWORD` en
+`.env` y ejecuta `npm run db:seed`.
+
+Para bases existentes en producción se aplica `npm run db:deploy` y después `npm run db:generate`.
+En entornos no interactivos no se debe usar `prisma migrate dev`; la migración se genera con
+`prisma migrate diff` y se aplica con `db:deploy`.
 
 ## Seguridad
 
 - Las contraseñas se almacenan con bcrypt; nunca se devuelven en respuestas.
 - Los tokens JWT duran 8 horas y `JWT_SECRET` debe tener al menos 32 caracteres aleatorios.
 - Las cuentas creadas mediante registro reciben un rol básico; el cliente no puede enviar un rol.
-- Todos los endpoints de entes, auditorías y solicitudes aplican el middleware `authenticate`.
+- Todos los endpoints de entes, auditorías, solicitudes, cédulas, formatos, plantillas y
+  notificaciones aplican el middleware `authenticate`.
+- La visibilidad de expedientes, solicitudes, cédulas y formatos se filtra por asignación para los
+  roles operativos; las comprobaciones se repiten en los servicios para evitar accesos por ID.
+- Las cargas se limitan a PDF, Word y Excel de 10 MB y los nombres se generan en el servidor para
+  evitar rutas arbitrarias.

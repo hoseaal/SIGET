@@ -3,7 +3,9 @@ import {
   addTeamMember,
   createAuditoria,
   deleteAuditoria,
+  getAuditoria,
   listAuditorias,
+  listMyAuditorias,
   listTeam,
   removeTeamMember,
   updateAuditoria,
@@ -21,6 +23,8 @@ router.use(authenticate);
 
 router.post('/', canWrite, createAuditoria);
 router.get('/', listAuditorias);
+router.get('/mine', listMyAuditorias);
+router.get('/:id', getAuditoria);
 router.put('/:id', canWrite, updateAuditoria);
 router.delete('/:id', canDelete, deleteAuditoria);
 

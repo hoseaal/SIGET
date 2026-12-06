@@ -1,0 +1,17 @@
+export const MAX_FILE_SIZE = 10 * 1024 * 1024
+const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx', '.xls', '.xlsx']
+
+export function validateUploadFile (file) {
+  if (!file) return 'Seleccione un archivo PDF, Word o Excel.'
+
+  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase()
+  if (!ALLOWED_EXTENSIONS.includes(extension)) {
+    return 'Solo se permiten archivos PDF, Word o Excel.'
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    return 'El archivo supera el límite de 10 MB.'
+  }
+
+  return null
+}

@@ -17,6 +17,16 @@ export function sendControllerError(error, response, operation) {
     return;
   }
 
+  if (error && error.code === 'LIMIT_FILE_SIZE') {
+    response.status(400).json({ error: 'El archivo supera el límite de 10 MB.' });
+    return;
+  }
+
+  if (error && error.name === 'MulterError') {
+    response.status(400).json({ error: 'No se pudo procesar el archivo adjunto.' });
+    return;
+  }
+
   if (isPrismaError(error)) {
     if (error.code === 'P2002') {
       response.status(409).json({ error: 'Ya existe un registro con esos datos.' });

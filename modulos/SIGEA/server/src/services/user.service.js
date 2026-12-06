@@ -41,6 +41,13 @@ export async function listUsers() {
   });
 }
 
+export async function listUserOptions() {
+  return prisma.usuario.findMany({
+    select: { id: true, name: true, ci: true, rol: true },
+    orderBy: { name: 'asc' },
+  });
+}
+
 export async function createUser(input) {
   const data = parseOrThrow(createUserSchema, input);
 

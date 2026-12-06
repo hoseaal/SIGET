@@ -19,7 +19,7 @@ function assertBody(body) {
 
 export async function listCedulas(request, response) {
   try {
-    response.json(await cedulaService.listCedulas(request.query));
+    response.json(await cedulaService.listCedulas(request.query, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'listar cédulas');
   }
@@ -28,7 +28,7 @@ export async function listCedulas(request, response) {
 export async function createCedula(request, response) {
   try {
     assertBody(request.body);
-    response.status(201).json(await cedulaService.createCedula(request.body));
+    response.status(201).json(await cedulaService.createCedula(request.body, request.authUser, request.file));
   } catch (error) {
     sendControllerError(error, response, 'crear cédula');
   }
@@ -38,7 +38,7 @@ export async function updateCedula(request, response) {
   try {
     const id = parseId(request.params.id, 'la cédula');
     assertBody(request.body);
-    response.json(await cedulaService.updateCedula(id, request.body));
+    response.json(await cedulaService.updateCedula(id, request.body, request.authUser, request.file));
   } catch (error) {
     sendControllerError(error, response, 'actualizar cédula');
   }
@@ -47,8 +47,19 @@ export async function updateCedula(request, response) {
 export async function deleteCedula(request, response) {
   try {
     const id = parseId(request.params.id, 'la cédula');
-    response.json(await cedulaService.deleteCedula(id));
+    response.json(await cedulaService.deleteCedula(id, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'eliminar cédula');
+  }
+}
+
+export async function downloadCedula(request, response) {
+  try {
+    const id = parseId(request.params.id, 'la cédula');
+    const file = await cedulaService.getCedulaFile(id, request.authUser);
+    response.type(file.mimeType);
+    response.download(file.path, file.fileName);
+  } catch (error) {
+    sendControllerError(error, response, 'descargar cédula');
   }
 }

@@ -30,7 +30,7 @@ function assertBody(body) {
 export async function createAuditoria(request, response) {
   try {
     assertBody(request.body);
-    response.status(201).json(await auditoriaService.createAuditoria(request.body));
+    response.status(201).json(await auditoriaService.createAuditoria(request.body, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'crear auditoría');
   }
@@ -38,9 +38,26 @@ export async function createAuditoria(request, response) {
 
 export async function listAuditorias(request, response) {
   try {
-    response.json(await auditoriaService.listAuditorias(request.query));
+    response.json(await auditoriaService.listAuditorias(request.query, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'listar auditorías');
+  }
+}
+
+export async function listMyAuditorias(request, response) {
+  try {
+    response.json(await auditoriaService.listMyAuditorias(request.authUser));
+  } catch (error) {
+    sendControllerError(error, response, 'listar mis auditorías');
+  }
+}
+
+export async function getAuditoria(request, response) {
+  try {
+    const id = parseId(request.params.id);
+    response.json(await auditoriaService.getAuditoria(id, request.authUser));
+  } catch (error) {
+    sendControllerError(error, response, 'obtener auditoría');
   }
 }
 
@@ -48,7 +65,7 @@ export async function updateAuditoria(request, response) {
   try {
     const id = parseId(request.params.id);
     assertBody(request.body);
-    response.json(await auditoriaService.updateAuditoria(id, request.body));
+    response.json(await auditoriaService.updateAuditoria(id, request.body, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'actualizar auditoría');
   }
@@ -66,7 +83,7 @@ export async function deleteAuditoria(request, response) {
 export async function listTeam(request, response) {
   try {
     const id = parseId(request.params.id);
-    response.json(await auditoriaService.listTeam(id));
+    response.json(await auditoriaService.listTeam(id, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'listar equipo de auditoría');
   }
@@ -76,7 +93,7 @@ export async function addTeamMember(request, response) {
   try {
     const id = parseId(request.params.id);
     assertBody(request.body);
-    response.status(201).json(await auditoriaService.addTeamMember(id, request.body));
+    response.status(201).json(await auditoriaService.addTeamMember(id, request.body, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'agregar miembro del equipo');
   }
@@ -86,7 +103,7 @@ export async function removeTeamMember(request, response) {
   try {
     const id = parseId(request.params.id);
     const teamId = parseTeamId(request.params.teamId);
-    response.json(await auditoriaService.removeTeamMember(id, teamId));
+    response.json(await auditoriaService.removeTeamMember(id, teamId, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'eliminar miembro del equipo');
   }

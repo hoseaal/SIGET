@@ -20,7 +20,7 @@ function assertBody(body) {
 export async function createSolicitud(request, response) {
   try {
     assertBody(request.body);
-    response.status(201).json(await solicitudService.createSolicitud(request.body));
+    response.status(201).json(await solicitudService.createSolicitud(request.body, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'crear solicitud');
   }
@@ -28,7 +28,7 @@ export async function createSolicitud(request, response) {
 
 export async function listSolicitudes(request, response) {
   try {
-    response.json(await solicitudService.listSolicitudes(request.query));
+    response.json(await solicitudService.listSolicitudes(request.query, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'listar solicitudes');
   }
@@ -38,7 +38,7 @@ export async function answerDetail(request, response) {
   try {
     const id = parseId(request.params.id);
     assertBody(request.body);
-    response.status(201).json(await solicitudService.answerDetail(id, request.body));
+    response.status(201).json(await solicitudService.answerDetail(id, request.body, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'responder detalle');
   }
@@ -47,7 +47,7 @@ export async function answerDetail(request, response) {
 export async function ratifyDetail(request, response) {
   try {
     const id = parseId(request.params.id);
-    const { created, body } = await solicitudService.ratifyDetail(id);
+    const { created, body } = await solicitudService.ratifyDetail(id, request.authUser);
     response.status(created ? 201 : 200).json(body);
   } catch (error) {
     sendControllerError(error, response, 'ratificar detalle');

@@ -6,14 +6,14 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useNotifications } from '../context/NotificationContext.jsx'
 import { ROLE_LABELS } from '../utils/permissions.js'
 import { getGreeting } from '../utils/greeting.js'
-import { formatDate } from '../utils/format.js'
+import { formatDate, formatDateTime } from '../utils/format.js'
 import ChangePasswordModal from '../components/ChangePasswordModal.jsx'
 
 const avatar = `${import.meta.env.BASE_URL}assets/img/avatars/1.jpg`
 
 export default function Navbar ({ onToggle }) {
   const { user, logout } = useAuth()
-  const { alerts, loading, refresh } = useNotifications()
+  const { alerts, notifications, unread, loading, refresh, markRead, markAllRead } = useNotifications()
   const navigate = useNavigate()
   const [showPasswordModal, setShowPasswordModal] = useState(false)
 
@@ -23,7 +23,12 @@ export default function Navbar ({ onToggle }) {
     navigate('/login', { replace: true })
   }
 
-  const totalAlerts = alerts.counts.total
+  const totalAlerts = unread + alerts.counts.total
+
+  const handleNotificationClick = (notification) => {
+    if (!notification.leidaAt) markRead(notification.id)
+    navigate(`/expedientes/${notification.idAudit}`)
+  }
 
   return (
     <>
@@ -70,10 +75,20 @@ export default function Navbar ({ onToggle }) {
                 )}
               </Dropdown.Toggle>
 
-              <Dropdown.Menu className="dropdown-menu-end py-0" style={{ width: 320, maxHeight: 400, overflowY: 'auto' }}>
+              <Dropdown.Menu className="dropdown-menu-end py-0" style={{ width: 360, maxHeight: 440, overflowY: 'auto' }}>
                 <div className="dropdown-menu-header border-bottom">
                   <div className="dropdown-header d-flex align-items-center py-3">
                     <h6 className="text-body mb-0 me-auto">Notificaciones</h6>
+                    {unread > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-link p-0 me-3 text-primary"
+                        style={{ fontSize: '0.75rem' }}
+                        onClick={markAllRead}
+                      >
+                        Marcar leídas
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-link p-0 text-muted"
@@ -86,51 +101,95 @@ export default function Navbar ({ onToggle }) {
                   </div>
                 </div>
                 <ul className="list-group list-group-flush">
-                  {alerts.items.length === 0 ? (
+                  {notifications.length === 0 && alerts.items.length === 0 ? (
                     <li className="list-group-item text-center text-muted py-4" style={{ fontSize: '0.85rem' }}>
                       <i className="bx bx-bell-off fs-4 mb-2 d-block"></i>
-                      No hay alertas de solicitudes.
+                      No hay notificaciones.
                     </li>
-                  ) : alerts.items.map((item) => {
-                    const isOverdue = alerts.overdue.includes(item)
-                    return (
-                      <li
-                        key={`${item.solicitudId}-${item.id}`}
-                        className="list-group-item list-group-item-action dropdown-notifications-item"
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => navigate(`/solicitudes?auditId=${item.auditId}`)}
-                      >
-                        <div className="d-flex">
-                          <div className="flex-shrink-0 me-3">
-                            <div className="avatar">
-                              <span
-                                className={`avatar-initial rounded-circle ${isOverdue ? 'bg-label-danger text-danger' : 'bg-label-warning text-warning'}`}
-                                style={{ width: 35, height: 35, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                              >
-                                <i className={`bx ${isOverdue ? 'bx-error-circle' : 'bx-time-five'}`}></i>
-                              </span>
+                  ) : (
+                    <>
+                      {notifications.map((notification) => (
+                        <li
+                          key={`notification-${notification.id}`}
+                          className={`list-group-item list-group-item-action dropdown-notifications-item ${notification.leidaAt ? '' : 'bg-label-primary'}`}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => handleNotificationClick(notification)}
+                        >
+                          <div className="d-flex">
+                            <div className="flex-shrink-0 me-3">
+                              <div className="avatar">
+                                <span
+                                  className="avatar-initial rounded-circle bg-label-primary text-primary"
+                                  style={{ width: 35, height: 35, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                >
+                                  <i className="bx bx-user-plus"></i>
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex-grow-1 min-w-0">
+                              <h6 className="mb-1" style={{ fontSize: '0.85rem' }}>
+                                {notification.titulo}
+                                {!notification.leidaAt && (
+                                  <span className="badge bg-primary rounded-pill ms-2" style={{ fontSize: '0.6rem' }}>Nueva</span>
+                                )}
+                              </h6>
+                              <p className="mb-1 text-muted" style={{ fontSize: '0.75rem' }}>
+                                {notification.mensaje}
+                              </p>
+                              <small className="text-muted" style={{ fontSize: '0.7rem' }}>
+                                <i className="bx bx-time me-1"></i>
+                                {formatDateTime(notification.createdAt)}
+                              </small>
                             </div>
                           </div>
-                          <div className="flex-grow-1 min-w-0">
-                            <h6 className="mb-1" style={{ fontSize: '0.85rem' }}>
-                              {isOverdue ? 'Solicitud vencida' : 'Solicitud pendiente'}
-                            </h6>
-                            <p className="mb-1 text-muted text-truncate" style={{ fontSize: '0.75rem' }}>
-                              {item.detailRequest}
-                            </p>
-                            <small className="text-muted" style={{ fontSize: '0.7rem' }}>
-                              <i className="bx bx-file me-1"></i>
-                              Expediente {item.auditNumber || '—'}
-                              {item.dueDate ? ` · vence ${formatDate(item.dueDate)}` : ''}
-                            </small>
-                          </div>
-                        </div>
-                      </li>
-                    )
-                  })}
+                        </li>
+                      ))}
+
+                      {alerts.items.map((item) => {
+                        const isOverdue = alerts.overdue.includes(item)
+                        return (
+                          <li
+                            key={`${item.solicitudId}-${item.id}`}
+                            className="list-group-item list-group-item-action dropdown-notifications-item"
+                            style={{ cursor: 'pointer' }}
+                            onClick={() => navigate(`/solicitudes?auditId=${item.auditId}`)}
+                          >
+                            <div className="d-flex">
+                              <div className="flex-shrink-0 me-3">
+                                <div className="avatar">
+                                  <span
+                                    className={`avatar-initial rounded-circle ${isOverdue ? 'bg-label-danger text-danger' : 'bg-label-warning text-warning'}`}
+                                    style={{ width: 35, height: 35, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                                  >
+                                    <i className={`bx ${isOverdue ? 'bx-error-circle' : 'bx-time-five'}`}></i>
+                                  </span>
+                                </div>
+                              </div>
+                              <div className="flex-grow-1 min-w-0">
+                                <h6 className="mb-1" style={{ fontSize: '0.85rem' }}>
+                                  {isOverdue ? 'Solicitud vencida' : 'Solicitud pendiente'}
+                                </h6>
+                                <p className="mb-1 text-muted text-truncate" style={{ fontSize: '0.75rem' }}>
+                                  {item.detailRequest}
+                                </p>
+                                <small className="text-muted" style={{ fontSize: '0.7rem' }}>
+                                  <i className="bx bx-file me-1"></i>
+                                  Expediente {item.auditNumber || '—'}
+                                  {item.dueDate ? ` · vence ${formatDate(item.dueDate)}` : ''}
+                                </small>
+                              </div>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </>
+                  )}
                 </ul>
-                <div className="dropdown-menu-footer border-top p-3">
-                  <Link to="/solicitudes" className="btn btn-primary text-uppercase w-100" style={{ fontSize: '0.8rem' }}>
+                <div className="dropdown-menu-footer border-top p-3 d-grid gap-2">
+                  <Link to="/mis-auditorias" className="btn btn-primary text-uppercase" style={{ fontSize: '0.8rem' }}>
+                    Ver mis auditorías
+                  </Link>
+                  <Link to="/solicitudes" className="btn btn-outline-secondary text-uppercase" style={{ fontSize: '0.8rem' }}>
                     Ver todas las solicitudes
                   </Link>
                 </div>

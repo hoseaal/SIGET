@@ -62,6 +62,27 @@ test('rejects invalid ids, audit numbers, dates, status and extra fields', () =>
   assert.equal(createAuditoriaSchema.safeParse({ ...validAuditoria, extra: true }).success, false);
 });
 
+test('accepts a team and rejects duplicate or unknown members', () => {
+  const team = [
+    { idUser: 2, rol: 'COORDINADOR' },
+    { idUser: 3, rol: 'AUDITOR' },
+  ];
+
+  assert.equal(createAuditoriaSchema.safeParse({ ...validAuditoria, team }).success, true);
+  assert.equal(createAuditoriaSchema.safeParse({
+    ...validAuditoria,
+    team: [...team, { idUser: 2, rol: 'ASISTENTE' }],
+  }).success, false);
+  assert.equal(createAuditoriaSchema.safeParse({
+    ...validAuditoria,
+    team: [{ idUser: 2, rol: 'COORDINADOR', extra: true }],
+  }).success, false);
+  assert.equal(createAuditoriaSchema.safeParse({
+    ...validAuditoria,
+    team: [{ idUser: 2, rol: 'INVENTADO' }],
+  }).success, false);
+});
+
 test('update schema accepts any subset but rejects empty invalid values', () => {
   assert.equal(updateAuditoriaSchema.safeParse({ status: 'CERRADA' }).success, true);
   assert.equal(updateAuditoriaSchema.safeParse({ endDate: '2026-12-31T00:00:00.000Z' }).success, true);

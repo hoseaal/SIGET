@@ -25,6 +25,14 @@ export async function listUsers(_request, response) {
   }
 }
 
+export async function listUserOptions(_request, response) {
+  try {
+    response.json(await userService.listUserOptions());
+  } catch (error) {
+    sendControllerError(error, response, 'listar opciones de usuarios');
+  }
+}
+
 export async function createUser(request, response) {
   try {
     assertBody(request.body);

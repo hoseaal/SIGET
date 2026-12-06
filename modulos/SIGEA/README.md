@@ -2,6 +2,11 @@
 
 Módulo de auditorías de SIGET. Cliente React/Vite en `client/` y API Express/Prisma en `server/`.
 
+Incluye autenticación por roles, entes, expedientes con equipo asignado, solicitudes y
+ratificación, cédulas, plantillas por tipo de auditoría, formatos del expediente y notificaciones
+persistentes. Los roles `DIRECTOR`, `JEFE_DIVISION_GENERAL` y `SUPERVISOR` tienen visibilidad
+global; el resto solo ve las auditorías donde está asignado.
+
 ## Desarrollo
 
 ```bash
@@ -21,6 +26,11 @@ npm run dev
 
 El cliente usa `base: '/SIGEA/'` y el proxy de Vite envía `/api/sigea/*` a
 `http://localhost:5005/api/*`.
+
+Los archivos de cédulas, plantillas y formatos se guardan en `server/uploads/` (fuera de git) con
+límite de 10 MB y tipos PDF, Word y Excel. El backend crea `uploads/cedulas`, `uploads/plantillas` y
+`uploads/formatos` al iniciar; en producción esa carpeta debe persistir entre despliegues y tener
+permisos de escritura para el usuario de PM2.
 
 ## Variables de entorno
 
