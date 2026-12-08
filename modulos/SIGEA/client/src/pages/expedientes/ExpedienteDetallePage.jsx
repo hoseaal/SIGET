@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { Button, Col, Form, Row } from 'react-bootstrap'
 import { toast } from 'react-toastify'
 import PageHeader from '../../components/PageHeader.jsx'
@@ -11,7 +11,7 @@ import { useAuth } from '../../context/AuthContext.jsx'
 import {
   addTeamMember,
   deleteAuditoria,
-  listAuditorias,
+  getAuditoria,
   listTeam,
   removeTeamMember,
   updateAuditoria,
@@ -58,17 +58,17 @@ export default function ExpedienteDetallePage () {
 
   const canManageTeam = canAccess(user?.rol, 'expedientes', 'team')
 
-  const { data, loading, reload } = useResource(
+  const { data, loading, error, reload } = useResource(
     () => Promise.all([
-      listAuditorias(),
+      getAuditoria(auditId),
       listTeam(auditId),
       listSolicitudes({ auditId }),
       listCedulas({ auditId }),
       listFormatos({ auditId }),
       listPlantillas(),
       canManageTeam ? listUsers() : Promise.resolve([]),
-    ]).then(([auditorias, teamRows, solicitudRows, cedulaRows, formatoRows, plantillaRows, userRows]) => ({
-      audit: auditorias.find((item) => item.id === auditId) || null,
+    ]).then(([audit, teamRows, solicitudRows, cedulaRows, formatoRows, plantillaRows, userRows]) => ({
+      audit,
       team: teamRows,
       solicitudes: solicitudRows,
       cedulas: cedulaRows,
@@ -77,7 +77,13 @@ export default function ExpedienteDetallePage () {
       users: userRows,
     })),
     [auditId, canManageTeam],
-    { onError: (error) => toast.error(error.message || 'No se pudo cargar el expediente') },
+    {
+      onError: (requestError) => {
+        if (requestError.status !== 403) {
+          toast.error(requestError.message || 'No se pudo cargar el expediente')
+        }
+      },
+    },
   )
 
   const audit = data?.audit || null
@@ -264,6 +270,10 @@ export default function ExpedienteDetallePage () {
   )
 
   if (loading) return <Loading />
+
+  if (error?.status === 403) {
+    return <Navigate to="/403" replace />
+  }
 
   if (!audit) {
     return (

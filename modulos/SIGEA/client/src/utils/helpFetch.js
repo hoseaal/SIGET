@@ -1,5 +1,5 @@
 const BASE_URL = '/api/sigea'
-const TOKEN_KEY = 'sigea_token'
+export const TOKEN_KEY = 'sigea_token'
 
 export function getToken () {
   return localStorage.getItem(TOKEN_KEY)
@@ -41,6 +41,7 @@ async function request (path, options = {}) {
   const isFormData = options.body instanceof FormData
   const res = await fetch(`${BASE_URL}${path}`, {
     ...options,
+    cache: 'no-store',
     headers: {
       ...(hasBody && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -94,6 +95,7 @@ function fileNameFromDisposition (disposition, fallback) {
 export async function downloadFile (path, fallbackName = 'archivo') {
   const token = getToken()
   const res = await fetch(`${BASE_URL}${path}`, {
+    cache: 'no-store',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
 

@@ -8,11 +8,12 @@ Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
 - **Alcance:** MVP con los módulos Usuarios, Entes, Expedientes (auditorías), Solicitudes y
   Ratificación, Cédulas, Plantillas, Formatos del expediente y Notificaciones, con control de acceso
   por roles y por asignación a través del token JWT.
-- **Estado (2026-12-06):** Fases 1–7 implementadas; Fase 8 parcial (lint/build, matriz de permisos y
+- **Estado (2026-12-07):** Fases 1–7 implementadas; Fase 8 parcial (lint/build, matriz de permisos y
   documentación de despliegue listos; falta QA manual por rol). Se completaron la alineación visual
   con RRHH, el perfil propio, la consistencia de estados de solicitudes, la agrupación por
   expediente, la página 404, la asignación de equipo al crear el expediente, las notificaciones
-  persistentes, la vista “Mis auditorías” y la carga/descarga de archivos PDF/Word/Excel. Ver §15.
+  persistentes, el listado de expedientes filtrado por asignación y la carga/descarga de archivos
+  PDF/Word/Excel. Ver §15.
 
 ---
 
@@ -29,7 +30,7 @@ Gestión de Auditorías) sobre la API existente y las extensiones de la Fase 0.
 |---|---|
 | Usuarios | Listado, alta, edición (nombre/rol), cambio de contraseña, eliminación |
 | Entes | Listado, alta, edición, eliminación con validación de dependencias |
-| Expedientes | Listado con filtros, alta con equipo, edición, detalle con equipo, solicitudes, cédulas y formatos; vista “Mis auditorías” |
+| Expedientes | Listado único con filtros por rol/asignación, alta con equipo, edición, detalle con equipo, solicitudes, cédulas y formatos |
 | Solicitudes y ratificación | Alta con detalles múltiples, respuesta, ratificación 1 y 2, derivación |
 | Cédulas | Listado global/por expediente, alta, edición, eliminación y archivo adjunto |
 | Plantillas | Catálogo de formatos por tipo de auditoría con carga y descarga |
@@ -113,7 +114,7 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 | GET | `/api/auditoria-types` | Autenticado |
 | POST | `/api/auditoria-types` | DIRECTOR, JEFE_DIVISION_GENERAL |
 | GET | `/api/auditorias?status=&entityId=&typeId=` | Autenticado; filtrado por asignación |
-| GET | `/api/auditorias/mine` | Autenticado; solo auditorías asignadas |
+| GET | `/api/auditorias/mine?status=&entityId=&typeId=` | Autenticado; solo auditorías asignadas, con los mismos filtros |
 | GET | `/api/auditorias/:id` | Autenticado; global o asignado |
 | GET | `/api/solicitudes?auditId=&status=` | Autenticado; filtrado por asignación |
 | GET/POST/PUT/DELETE | `/api/cedulas?auditId=` | Según matriz y asignación |
@@ -277,7 +278,8 @@ todas las notificaciones de SIGEA.
 ### 7.4 Expedientes (auditorías)
 
 - Listado con filtros por ente, tipo y estado; badges EN_CURSO/CERRADA/SUSPENDIDA. La ruta
-  `/mis-auditorias` reutiliza el listado en modo `mine` y solo trae las asignadas al usuario.
+  `/expedientes` es única: los roles globales ven todas y los operativos solo las asignadas
+  mediante `/api/auditorias/mine`. `/mis-auditorias` redirige a `/expedientes`.
 - Alta: `auditNumber`, ente (select), tipo (select del catálogo), fechas, estado y equipo inicial
   (`team[]`) con selector de usuarios (`GET /api/users/options`). El creador operativo se agrega como
   COORDINADOR y cada asignado recibe notificación.
@@ -313,11 +315,11 @@ todas las notificaciones de SIGEA.
 
 ### 7.7 Dashboard
 
-- Banner de bienvenida con degradado y 6 tarjetas KPI con iconos `bg-label-*`: entes, expedientes
-  en curso, solicitudes pendientes, solicitudes vencidas, cédulas y “Mis auditorías”.
+- Banner de bienvenida con degradado y 5 tarjetas KPI con iconos `bg-label-*`: entes, expedientes
+  en curso, solicitudes pendientes, solicitudes vencidas y cédulas.
 - Tabla de próximos vencimientos y listados recientes con el mismo estilo Sneat del resto.
-- Los cálculos se hacen en cliente a partir de los listados del MVP; “Mis auditorías” usa
-  `GET /api/auditorias/mine`.
+- Los cálculos se hacen en cliente a partir de los listados del MVP; los roles operativos usan
+  `GET /api/auditorias/mine` para que todos los KPIs reflejen solo sus expedientes asignados.
 
 ### 7.8 Mi perfil
 
@@ -392,7 +394,7 @@ todas las notificaciones de SIGEA.
 | 5 | Solicitudes y ratificación | 3 | Completada (agrupación, historial y estados sincronizados) |
 | 6 | Cédulas | 1 | Completada (incluye archivo adjunto) |
 | 7 | Dashboard, alineación visual con RRHH, notificaciones, contraseña y perfil propio | 2 | Completada (ajustes responsive aplicados; validación visual final pendiente) |
-| 7b | Asignaciones, “Mis auditorías”, notificaciones persistentes, plantillas y formatos | 3 | Completada |
+| 7b | Asignaciones, listado único de expedientes por rol, notificaciones persistentes, plantillas y formatos | 3 | Completada |
 | 8 | QA por rol, lint, build, Nginx/PM2 y documentación | 2 | Parcial (lint/build, matriz y despliegue listos; QA manual pendiente) |
 | **Total** | | **~21–22 días** | |
 
@@ -438,10 +440,10 @@ todas las notificaciones de SIGEA.
 - [x] Ajustes responsive para menú, cabeceras, tabs y tablas (validación visual final pendiente).
 - [x] Mensajes de sesión expirada y errores de red.
 - [x] Alta de expediente con selector de equipo y notificación a cada asignado.
-- [x] Rutas `/mis-auditorias` y `/plantillas`; enlaces en el sidebar.
+- [x] Ruta `/plantillas`; `/mis-auditorias` redirige a `/expedientes` y el sidebar conserva una sola entrada de expedientes.
 - [x] Campana con no leídas persistentes, marcar una/todas/por expediente y navegación.
 - [x] Carga/descarga de cédulas, plantillas y formatos con validación de archivo.
-- [x] KPIs de “Mis auditorías” en el dashboard.
+- [x] KPIs del dashboard calculados sobre el alcance por rol/asignación.
 
 **Fase 8 — QA y entrega**
 
@@ -483,7 +485,7 @@ todas las notificaciones de SIGEA.
 | Ratificar solicitud | AUXILIAR | Botón oculto / 403 |
 | Crear cédula | AUDITOR asignado | Permitido; en auditoría ajena → 403 |
 | Eliminar cédula | ANALISTA | Permitido solo con acceso y según la matriz |
-| Ver “Mis auditorías” | AUDITOR asignado | Lista solo sus expedientes |
+| Ver expedientes | AUDITOR asignado | Lista solo sus expedientes |
 | Abrir expediente ajeno por URL | AUDITOR no asignado | 403 |
 | Cargar formato | ASISTENTE asignado | Permitido; archivo PDF/Word/Excel ≤ 10 MB |
 | Descargar plantilla | Cualquier rol autenticado | Descarga el archivo con el nombre original |
@@ -550,10 +552,10 @@ npm run startsigea     # cliente SIGEA
   `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
 - Sidebar con secciones y `Sistema → Configuración`; “Mi perfil” con edición de nombre por rol y
   cambio de contraseña; “Usuarios” movido a `/configuracion/usuarios` con redirección desde
-  `/usuarios`; entradas “Mis auditorías” y “Plantillas”.
+  `/usuarios`; una sola entrada “Expedientes” y la entrada “Plantillas”.
 - Integración real mediante Vite (5175) y proxy: login DIRECTOR, listados, CRUD de cédulas,
-  alta/baja de equipo, carga de cédulas/plantillas/formatos, notificaciones y vista “Mis
-  auditorías”.
+  alta/baja de equipo, carga de cédulas/plantillas/formatos, notificaciones y listado de
+  expedientes filtrado por asignación.
 - Smoke de API con asignación, notificación, descargas y limpieza de datos de prueba.
 - Datos y procesos de prueba limpiados tras la verificación.
 

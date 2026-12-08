@@ -133,9 +133,16 @@ export async function listAuditorias(filters = {}, authUser) {
   });
 }
 
-export async function listMyAuditorias(authUser) {
+export async function listMyAuditorias(filters = {}, authUser) {
+  const { status, entityId, typeId } = parseOrThrow(auditoriaQuerySchema, filters);
+  const where = { equipo: { some: { idUser: authUser.id } } };
+
+  if (status) where.status = status;
+  if (entityId) where.entityId = entityId;
+  if (typeId) where.typeId = typeId;
+
   return prisma.auditoria.findMany({
-    where: { equipo: { some: { idUser: authUser.id } } },
+    where,
     include: auditInclude(authUser),
     orderBy: { createdAt: 'desc' },
   });

@@ -46,7 +46,7 @@ export async function listAuditorias(request, response) {
 
 export async function listMyAuditorias(request, response) {
   try {
-    response.json(await auditoriaService.listMyAuditorias(request.authUser));
+    response.json(await auditoriaService.listMyAuditorias(request.query, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'listar mis auditorías');
   }

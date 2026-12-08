@@ -129,7 +129,6 @@ export const NAV_SECTIONS = [
     header: 'Operación',
     items: [
       { to: '/expedientes', label: 'Expedientes', icon: 'bx bx-folder-open', module: 'expedientes', action: 'view' },
-      { to: '/mis-auditorias', label: 'Mis auditorías', icon: 'bx bx-user-check', module: 'expedientes', action: 'view' },
       { to: '/solicitudes', label: 'Solicitudes', icon: 'bx bx-file', module: 'solicitudes', action: 'view' },
       { to: '/cedulas', label: 'Cédulas', icon: 'bx bx-id-card', module: 'cedulas', action: 'view' },
     ],

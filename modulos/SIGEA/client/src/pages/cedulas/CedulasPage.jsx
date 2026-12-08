@@ -10,22 +10,24 @@ import Loading from '../../components/Loading.jsx'
 import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { createCedula, deleteCedula, downloadCedula, listCedulas, updateCedula } from '../../api/cedulas.js'
-import { listAuditorias } from '../../api/auditorias.js'
+import { listAuditorias, listMyAuditorias } from '../../api/auditorias.js'
+import { GLOBAL_AUDIT_ROLES } from '../../utils/permissions.js'
 import { formatDate } from '../../utils/format.js'
 import { validateUploadFile } from '../../utils/files.js'
 
 const EMPTY_FORM = { auditId: '', code: '', description: '' }
 
 export default function CedulasPage () {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
+  const isGlobal = GLOBAL_AUDIT_ROLES.includes(user?.rol)
   const [searchParams, setSearchParams] = useSearchParams()
   const auditFilter = searchParams.get('auditId') || ''
   const { data, loading, reload } = useResource(
     () => Promise.all([
       listCedulas(auditFilter ? { auditId: auditFilter } : {}),
-      listAuditorias(),
+      isGlobal ? listAuditorias() : listMyAuditorias(),
     ]).then(([cedulaRows, auditoriaRows]) => ({ cedulas: cedulaRows, auditorias: auditoriaRows })),
-    [auditFilter],
+    [auditFilter, isGlobal],
     { onError: (error) => toast.error(error.message || 'No se pudieron cargar las cédulas') },
   )
   const rows = data?.cedulas || []

@@ -65,14 +65,7 @@ export default function AppRoutes () {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="mis-auditorias"
-          element={
-            <ProtectedRoute allowedRoles={rolesFor('expedientes', 'view')}>
-              <ExpedientesPage mine />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="mis-auditorias" element={<Navigate to="/expedientes" replace />} />
         <Route
           path="solicitudes"
           element={

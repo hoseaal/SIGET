@@ -4,8 +4,8 @@ export function listAuditorias (params = {}) {
   return api.get(`/auditorias${toQuery(params)}`)
 }
 
-export function listMyAuditorias () {
-  return api.get('/auditorias/mine')
+export function listMyAuditorias (params = {}) {
+  return api.get(`/auditorias/mine${toQuery(params)}`)
 }
 
 export function getAuditoria (id) {

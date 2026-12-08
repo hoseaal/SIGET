@@ -25,7 +25,7 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | DELETE | `/api/entes/:id` | DIRECTOR y JEFE_DIVISION_GENERAL |
 | POST | `/api/auditorias` | Token + rol con permiso de escritura; acepta `team[]` |
 | GET | `/api/auditorias?status=&entityId=&typeId=` | Requiere token; los roles operativos solo ven auditorías asignadas |
-| GET | `/api/auditorias/mine` | Requiere token; auditorías donde el usuario está asignado |
+| GET | `/api/auditorias/mine?status=&entityId=&typeId=` | Requiere token; auditorías donde el usuario está asignado, con filtros opcionales |
 | GET | `/api/auditorias/:id` | Requiere token; acceso global o asignación |
 | PUT | `/api/auditorias/:id` | Token + rol con permiso de escritura y acceso a la auditoría |
 | DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL; elimina primero el equipo |
@@ -106,7 +106,9 @@ nuevo asignado.
 
 Los listados aceptan filtros opcionales validados con Zod: auditorías por `status`, `entityId` y
 `typeId`; solicitudes por `auditId` y `status`; cédulas y formatos por `auditId`; plantillas por
-`typeId`. `GET /api/auditorias/mine` devuelve solo las auditorías asignadas al usuario actual.
+`typeId`. `GET /api/auditorias/mine` devuelve solo las auditorías asignadas al usuario actual y
+acepta los mismos filtros de estado, ente y tipo. El cliente usa este endpoint para los roles
+operativos en el listado único de expedientes y en el dashboard.
 
 ### Formatos y plantillas
 
@@ -196,5 +198,7 @@ En entornos no interactivos no se debe usar `prisma migrate dev`; la migración 
   notificaciones aplican el middleware `authenticate`.
 - La visibilidad de expedientes, solicitudes, cédulas y formatos se filtra por asignación para los
   roles operativos; las comprobaciones se repiten en los servicios para evitar accesos por ID.
+- Las respuestas de `/api` envían `Cache-Control: no-store`; el cliente usa `cache: 'no-store'` y
+  revalida `/auth/me` al cambiar el token o recuperar el foco para no mezclar sesiones.
 - Las cargas se limitan a PDF, Word y Excel de 10 MB y los nombres se generan en el servidor para
   evitar rutas arbitrarias.

@@ -8,12 +8,12 @@ import { listEntes } from '../../api/entes.js'
 import { listAuditorias, listMyAuditorias } from '../../api/auditorias.js'
 import { listSolicitudes } from '../../api/solicitudes.js'
 import { listCedulas } from '../../api/cedulas.js'
+import { GLOBAL_AUDIT_ROLES } from '../../utils/permissions.js'
 import { formatDate } from '../../utils/format.js'
 
 const KPI_STYLES = [
   { key: 'entes', label: 'Entes registrados', icon: 'bx bx-buildings', tone: 'primary' },
   { key: 'auditorias', label: 'Expedientes en curso', icon: 'bx bx-folder-open', tone: 'success' },
-  { key: 'misAuditorias', label: 'Mis auditorías', icon: 'bx bx-user-check', tone: 'info' },
   { key: 'solicitudes', label: 'Solicitudes en espera', icon: 'bx bx-file', tone: 'warning' },
   { key: 'vencidas', label: 'Solicitudes vencidas', icon: 'bx bx-error-circle', tone: 'danger' },
   { key: 'cedulas', label: 'Cédulas registradas', icon: 'bx bx-id-card', tone: 'secondary' },
@@ -21,16 +21,20 @@ const KPI_STYLES = [
 
 export default function DashboardPage () {
   const { user } = useAuth()
+  const isGlobal = GLOBAL_AUDIT_ROLES.includes(user?.rol)
   const { data, loading } = useResource(
-    () => Promise.all([listEntes(), listAuditorias(), listMyAuditorias(), listSolicitudes(), listCedulas()])
-      .then(([entes, auditorias, misAuditorias, solicitudes, cedulas]) => ({
-        entes,
-        auditorias,
-        misAuditorias,
-        solicitudes,
-        cedulas,
-      })),
-    [],
+    () => Promise.all([
+      listEntes(),
+      isGlobal ? listAuditorias() : listMyAuditorias(),
+      listSolicitudes(),
+      listCedulas(),
+    ]).then(([entes, auditorias, solicitudes, cedulas]) => ({
+      entes,
+      auditorias,
+      solicitudes,
+      cedulas,
+    })),
+    [isGlobal],
     { onError: (error) => toast.error(error.message || 'No se pudo cargar el panel') },
   )
 
@@ -61,7 +65,6 @@ export default function DashboardPage () {
   const counts = {
     entes: data.entes.length,
     auditorias: data.auditorias.filter((item) => item.status === 'EN_CURSO').length,
-    misAuditorias: data.misAuditorias.length,
     solicitudes: pendingDetails.length,
     vencidas: overdueDetails.length,
     cedulas: data.cedulas.length,
@@ -79,7 +82,9 @@ export default function DashboardPage () {
             ¡Bienvenido {user?.name || 'usuario'}!
           </h5>
           <small className="opacity-75 text-white-50">
-            Resumen general de expedientes y solicitudes de auditoría
+            {isGlobal
+              ? 'Resumen general de expedientes y solicitudes de auditoría'
+              : 'Resumen de tus expedientes y solicitudes asignadas'}
           </small>
         </div>
       </div>

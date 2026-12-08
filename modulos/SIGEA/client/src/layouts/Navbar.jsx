@@ -186,8 +186,8 @@ export default function Navbar ({ onToggle }) {
                   )}
                 </ul>
                 <div className="dropdown-menu-footer border-top p-3 d-grid gap-2">
-                  <Link to="/mis-auditorias" className="btn btn-primary text-uppercase" style={{ fontSize: '0.8rem' }}>
-                    Ver mis auditorías
+                  <Link to="/expedientes" className="btn btn-primary text-uppercase" style={{ fontSize: '0.8rem' }}>
+                    Ver expedientes
                   </Link>
                   <Link to="/solicitudes" className="btn btn-outline-secondary text-uppercase" style={{ fontSize: '0.8rem' }}>
                     Ver todas las solicitudes

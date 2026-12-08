@@ -4,7 +4,7 @@ import {
   login as loginRequest,
   updateOwnProfile as updateOwnProfileRequest,
 } from '../api/auth.js'
-import { clearToken, getToken, onUnauthorized, setToken } from '../utils/helpFetch.js'
+import { TOKEN_KEY, clearToken, getToken, onUnauthorized, setToken } from '../utils/helpFetch.js'
 import { canAccess } from '../utils/permissions.js'
 
 const AuthContext = createContext(null)
@@ -14,7 +14,9 @@ export function AuthProvider ({ children }) {
   const [loading, setLoading] = useState(true)
 
   const refresh = useCallback(async () => {
-    if (!getToken()) {
+    const token = getToken()
+
+    if (!token) {
       setUser(null)
       setLoading(false)
       return
@@ -22,10 +24,13 @@ export function AuthProvider ({ children }) {
 
     try {
       const data = await currentUser()
+      if (getToken() !== token) return
       setUser(data.user)
-    } catch (_) {
-      clearToken()
-      setUser(null)
+    } catch (error) {
+      if (getToken() === token && error?.status === 401) {
+        clearToken()
+        setUser(null)
+      }
     } finally {
       setLoading(false)
     }
@@ -33,6 +38,26 @@ export function AuthProvider ({ children }) {
 
   useEffect(() => {
     refresh()
+  }, [refresh])
+
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key === TOKEN_KEY) refresh()
+    }
+    const handleFocus = () => refresh()
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refresh()
+    }
+
+    window.addEventListener('storage', handleStorage)
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
   }, [refresh])
 
   useEffect(() => onUnauthorized(() => setUser(null)), [])

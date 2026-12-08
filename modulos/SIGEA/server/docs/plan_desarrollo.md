@@ -70,8 +70,9 @@ Prerrequisitos del cliente web SIGEA:
   notificaciones, plantillas y formatos.
 - [x] Alta de expediente con `team[]`, autoasignación del creador operativo como `COORDINADOR` y
   notificación persistente por asignación.
-- [x] `GET /api/auditorias/mine` y filtrado por asignación en expedientes, solicitudes, cédulas y
-  formatos; acceso global solo para DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR.
+- [x] `GET /api/auditorias/mine` con filtros y filtrado por asignación en expedientes, solicitudes,
+  cédulas y formatos; acceso global solo para DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR.
+- [x] Listado único de expedientes por rol; `/mis-auditorias` redirige a `/expedientes`.
 - [x] Notificaciones persistentes con endpoints para listar, marcar una, todas o por expediente.
 - [x] Cédulas con carga y descarga de PDF/Word/Excel (10 MB).
 - [x] Plantillas por tipo de auditoría y formatos diligenciados por expediente.

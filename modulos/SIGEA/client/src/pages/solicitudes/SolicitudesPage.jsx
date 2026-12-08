@@ -11,25 +11,27 @@ import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useNotifications } from '../../context/NotificationContext.jsx'
 import { answerDetail, createSolicitud, listSolicitudes, ratifyDetail } from '../../api/solicitudes.js'
-import { listAuditorias } from '../../api/auditorias.js'
+import { listAuditorias, listMyAuditorias } from '../../api/auditorias.js'
+import { GLOBAL_AUDIT_ROLES } from '../../utils/permissions.js'
 import { formatDate, formatDateTime } from '../../utils/format.js'
 
 const EMPTY_FORM = { auditId: '', businessDays: 7, detalles: [''] }
 
 export default function SolicitudesPage () {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
+  const isGlobal = GLOBAL_AUDIT_ROLES.includes(user?.rol)
   const { refresh: refreshNotifications } = useNotifications()
   const [searchParams, setSearchParams] = useSearchParams()
   const auditFilter = searchParams.get('auditId') || ''
   const { data, loading, reload } = useResource(
     () => Promise.all([
       listSolicitudes(auditFilter ? { auditId: auditFilter } : {}),
-      listAuditorias(),
+      isGlobal ? listAuditorias() : listMyAuditorias(),
     ]).then(([solicitudRows, auditoriaRows]) => ({
       solicitudes: solicitudRows,
       auditorias: auditoriaRows,
     })),
-    [auditFilter],
+    [auditFilter, isGlobal],
     { onError: (error) => toast.error(error.message || 'No se pudieron cargar las solicitudes') },
   )
   const rows = data?.solicitudes || []

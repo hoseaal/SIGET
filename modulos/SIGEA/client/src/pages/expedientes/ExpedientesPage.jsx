@@ -29,15 +29,16 @@ const EMPTY_TEAM_FORM = { idUser: '', rol: 'COORDINADOR' }
 const AUDITORIA_ROLES = ['COORDINADOR', 'AUDITOR', 'ASISTENTE', 'SUPERVISOR']
 const STATUS_OPTIONS = ['EN_CURSO', 'CERRADA', 'SUSPENDIDA']
 
-export default function ExpedientesPage ({ mine = false }) {
+export default function ExpedientesPage () {
   const { user, can } = useAuth()
+  const isGlobal = GLOBAL_AUDIT_ROLES.includes(user?.rol)
   const [entes, setEntes] = useState([])
   const [types, setTypes] = useState([])
   const [users, setUsers] = useState([])
   const [filters, setFilters] = useState({ status: '', entityId: '', typeId: '' })
   const { data, loading, reload } = useResource(
-    () => (mine ? listMyAuditorias() : listAuditorias(filters)),
-    [filters, mine],
+    () => (isGlobal ? listAuditorias(filters) : listMyAuditorias(filters)),
+    [filters, isGlobal],
     { onError: (error) => toast.error(error.message || 'No se pudieron cargar los expedientes') },
   )
   const rows = data || []
@@ -183,17 +184,16 @@ export default function ExpedientesPage ({ mine = false }) {
   return (
     <>
       <PageHeader
-        title={mine ? 'Mis auditorías' : 'Expedientes'}
-        subtitle={mine ? 'Expedientes donde estás asignado' : 'Auditorías registradas y su estado'}
+        title="Expedientes"
+        subtitle={isGlobal ? 'Auditorías registradas y su estado' : 'Expedientes donde estás asignado'}
       >
-        {!mine && can('expedientes', 'create') && (
+        {can('expedientes', 'create') && (
           <Button variant="primary" onClick={openCreate}>
             <i className="bx bx-plus me-1"></i>Nuevo expediente
           </Button>
         )}
       </PageHeader>
 
-      {!mine && (
       <div className="card-cet p-3 mb-3">
         <Row className="g-2 align-items-end">
           <Col xs={12} md={3}>
@@ -235,13 +235,12 @@ export default function ExpedientesPage ({ mine = false }) {
           </Col>
         </Row>
       </div>
-      )}
 
       <DataTable
         columns={columns}
         rows={rows}
         searchPlaceholder="Buscar por número, ente o tipo"
-        emptyMessage={mine ? 'No tienes auditorías asignadas.' : 'No hay expedientes que coincidan con los filtros.'}
+        emptyMessage={isGlobal ? 'No hay expedientes que coincidan con los filtros.' : 'No tienes expedientes asignados que coincidan con los filtros.'}
       />
 
       <FormModal
