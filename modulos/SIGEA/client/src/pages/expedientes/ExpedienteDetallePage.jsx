@@ -6,6 +6,7 @@ import PageHeader from '../../components/PageHeader.jsx'
 import Loading from '../../components/Loading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import ConfirmModal from '../../components/ConfirmModal.jsx'
+import ConfirmPasswordModal from '../../components/ConfirmPasswordModal.jsx'
 import useResource from '../../hooks/useResource.js'
 import { useAuth } from '../../context/AuthContext.jsx'
 import {
@@ -54,6 +55,7 @@ export default function ExpedienteDetallePage () {
   const [removeTarget, setRemoveTarget] = useState(null)
   const [deleteFormatTarget, setDeleteFormatTarget] = useState(null)
   const [deleteExpediente, setDeleteExpediente] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const notificationsMarked = useRef(false)
 
   const canManageTeam = canAccess(user?.rol, 'expedientes', 'team')
@@ -171,14 +173,15 @@ export default function ExpedienteDetallePage () {
     }
   }
 
-  const handleDeleteExpediente = async () => {
+  const handleDeleteExpediente = async (password) => {
+    setDeleteError('')
     setBusy(true)
     try {
-      await deleteAuditoria(auditId)
+      await deleteAuditoria(auditId, password)
       toast.success('Expediente eliminado correctamente')
       navigate('/expedientes', { replace: true })
     } catch (error) {
-      toast.error(error.message || 'No se pudo eliminar el expediente')
+      setDeleteError(error.message || 'No se pudo eliminar el expediente')
     } finally {
       setBusy(false)
     }
@@ -294,7 +297,13 @@ export default function ExpedienteDetallePage () {
           <i className="bx bx-arrow-back me-1"></i>Volver
         </Link>
         {can('expedientes', 'delete') && (
-          <Button variant="outline-danger" onClick={() => setDeleteExpediente(true)}>
+          <Button
+            variant="outline-danger"
+            onClick={() => {
+              setDeleteError('')
+              setDeleteExpediente(true)
+            }}
+          >
             <i className="bx bx-trash me-1"></i>Eliminar
           </Button>
         )}
@@ -650,12 +659,16 @@ export default function ExpedienteDetallePage () {
         onConfirm={handleRemoveMember}
       />
 
-      <ConfirmModal
+      <ConfirmPasswordModal
         show={deleteExpediente}
         title="Eliminar expediente"
-        message="¿Confirma que desea eliminar este expediente? Si tiene solicitudes o cédulas no se podrá eliminar."
+        message="¿Confirma que desea eliminar este expediente? También se eliminarán sus solicitudes, cédulas, formatos y notificaciones. Esta acción es irreversible."
         busy={busy}
-        onCancel={() => setDeleteExpediente(false)}
+        error={deleteError}
+        onCancel={() => {
+          setDeleteExpediente(false)
+          setDeleteError('')
+        }}
         onConfirm={handleDeleteExpediente}
       />
 

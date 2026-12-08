@@ -1,12 +1,16 @@
+import bcrypt from 'bcryptjs';
+import { unlink } from 'node:fs/promises';
 import { prisma } from '../config/prisma.js';
 import {
   addTeamMemberSchema,
   auditoriaQuerySchema,
   createAuditoriaSchema,
+  deleteAuditoriaSchema,
   updateAuditoriaSchema,
 } from '../schemas/auditoria.schema.js';
 import { assertAuditAccess, findAuditAssignment, hasGlobalAuditAccess } from '../utils/auditAccess.js';
 import { HttpError, parseOrThrow } from '../utils/http-error.js';
+import { resolveStoredFile } from '../middleware/upload.middleware.js';
 import { createAssignmentNotification } from './notificacion.service.js';
 
 async function assertRelationsExist(entityId, typeId) {
@@ -285,16 +289,72 @@ export async function removeTeamMember(auditId, teamId, authUser) {
   return { message: 'Miembro del equipo eliminado correctamente.' };
 }
 
-export async function deleteAuditoria(id) {
+async function assertCurrentUserPassword(userId, password) {
+  const user = await prisma.usuario.findUnique({
+    where: { id: userId },
+    select: { password: true },
+  });
+
+  if (!user) {
+    throw new HttpError(404, 'No se encontró el usuario autenticado.');
+  }
+
+  const passwordIsValid = await bcrypt.compare(password, user.password);
+
+  if (!passwordIsValid) {
+    throw new HttpError(400, 'La contraseña ingresada no es correcta.');
+  }
+}
+
+async function removeStoredFile(folder, fileName) {
+  if (!fileName) return;
+
+  try {
+    await unlink(resolveStoredFile(folder, fileName));
+  } catch {
+    // El archivo puede no existir ya; la eliminación del registro continúa.
+  }
+}
+
+export async function deleteAuditoria(id, input, authUser) {
+  const { password } = parseOrThrow(deleteAuditoriaSchema, input);
+  await assertAuditAccess(authUser, id);
+  await assertCurrentUserPassword(authUser.id, password);
+
+  const auditoria = await prisma.auditoria.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      cedulas: { select: { fileName: true } },
+      formatos: { select: { fileName: true } },
+    },
+  });
+
+  if (!auditoria) {
+    throw new HttpError(404, 'No se encontró la auditoría solicitada.');
+  }
+
   try {
     await prisma.$transaction(async (tx) => {
+      await tx.respuesta.deleteMany({
+        where: { detalle: { solicitud: { auditId: id } } },
+      });
+      await tx.ratificacion.deleteMany({
+        where: { detalle: { solicitud: { auditId: id } } },
+      });
+      await tx.detalleSolicitud.deleteMany({
+        where: { solicitud: { auditId: id } },
+      });
+      await tx.solicitud.deleteMany({ where: { auditId: id } });
+      await tx.cedula.deleteMany({ where: { auditId: id } });
+      await tx.formatoExpediente.deleteMany({ where: { auditId: id } });
+      await tx.notificacion.deleteMany({ where: { idAudit: id } });
       await tx.usuarioAuditoria.deleteMany({ where: { idAudit: id } });
       await tx.auditoria.delete({ where: { id } });
     });
-    return { message: 'Auditoría eliminada correctamente.' };
   } catch (error) {
     if (error.code === 'P2003') {
-      throw new HttpError(409, 'No se puede eliminar porque tiene solicitudes, cédulas o formatos asociados');
+      throw new HttpError(409, 'No se puede eliminar porque tiene registros asociados.');
     }
 
     if (error.code === 'P2025') {
@@ -303,4 +363,11 @@ export async function deleteAuditoria(id) {
 
     throw error;
   }
+
+  await Promise.all([
+    ...auditoria.cedulas.map((cedula) => removeStoredFile('cedulas', cedula.fileName)),
+    ...auditoria.formatos.map((formato) => removeStoredFile('formatos', formato.fileName)),
+  ]);
+
+  return { message: 'Auditoría eliminada correctamente.' };
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createAuditoriaSchema,
+  deleteAuditoriaSchema,
   statusAuditoriaSchema,
   updateAuditoriaSchema,
 } from './auditoria.schema.js';
@@ -90,4 +91,12 @@ test('update schema accepts any subset but rejects empty invalid values', () => 
   assert.equal(updateAuditoriaSchema.safeParse({ status: 'EN_MULTA' }).success, false);
   assert.equal(updateAuditoriaSchema.safeParse({ auditNumber: -1 }).success, false);
   assert.equal(updateAuditoriaSchema.safeParse({ id: 1 }).success, false);
+});
+
+test('delete schema requires exactly one valid password confirmation', () => {
+  assert.equal(deleteAuditoriaSchema.safeParse({ password: 'clave-segura' }).success, true);
+  assert.equal(deleteAuditoriaSchema.safeParse({}).success, false);
+  assert.equal(deleteAuditoriaSchema.safeParse({ password: '' }).success, false);
+  assert.equal(deleteAuditoriaSchema.safeParse({ password: 'x'.repeat(73) }).success, false);
+  assert.equal(deleteAuditoriaSchema.safeParse({ password: 'clave', extra: true }).success, false);
 });

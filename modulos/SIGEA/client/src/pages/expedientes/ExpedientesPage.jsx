@@ -5,7 +5,7 @@ import { toast } from 'react-toastify'
 import PageHeader from '../../components/PageHeader.jsx'
 import DataTable from '../../components/DataTable.jsx'
 import FormModal from '../../components/FormModal.jsx'
-import ConfirmModal from '../../components/ConfirmModal.jsx'
+import ConfirmPasswordModal from '../../components/ConfirmPasswordModal.jsx'
 import Loading from '../../components/Loading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import useResource from '../../hooks/useResource.js'
@@ -48,6 +48,7 @@ export default function ExpedientesPage () {
   const [teamForm, setTeamForm] = useState(EMPTY_TEAM_FORM)
   const [busy, setBusy] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleteError, setDeleteError] = useState('')
 
   useEffect(() => {
     Promise.all([listEntes(), listAuditoriaTypes(), listUserOptions()])
@@ -136,15 +137,16 @@ export default function ExpedientesPage () {
     }
   }
 
-  const handleDelete = async () => {
+  const handleDelete = async (password) => {
+    setDeleteError('')
     setBusy(true)
     try {
-      await deleteAuditoria(deleteTarget.id)
+      await deleteAuditoria(deleteTarget.id, password)
       toast.success('Expediente eliminado correctamente')
       setDeleteTarget(null)
       await reload()
     } catch (error) {
-      toast.error(error.message || 'No se pudo eliminar el expediente')
+      setDeleteError(error.message || 'No se pudo eliminar el expediente')
     } finally {
       setBusy(false)
     }
@@ -170,7 +172,15 @@ export default function ExpedientesPage () {
             <i className="bx bx-show"></i>
           </Link>
           {can('expedientes', 'delete') && (
-            <Button size="sm" variant="outline-danger" title="Eliminar" onClick={() => setDeleteTarget(row)}>
+            <Button
+              size="sm"
+              variant="outline-danger"
+              title="Eliminar"
+              onClick={() => {
+                setDeleteError('')
+                setDeleteTarget(row)
+              }}
+            >
               <i className="bx bx-trash"></i>
             </Button>
           )}
@@ -371,12 +381,16 @@ export default function ExpedientesPage () {
         </Row>
       </FormModal>
 
-      <ConfirmModal
+      <ConfirmPasswordModal
         show={Boolean(deleteTarget)}
         title="Eliminar expediente"
-        message={`¿Confirma que desea eliminar el expediente ${deleteTarget?.auditNumber || ''}? Si tiene solicitudes o cédulas no se podrá eliminar.`}
+        message={`¿Confirma que desea eliminar el expediente ${deleteTarget?.auditNumber || ''}? También se eliminarán sus solicitudes, cédulas, formatos y notificaciones. Esta acción es irreversible.`}
         busy={busy}
-        onCancel={() => setDeleteTarget(null)}
+        error={deleteError}
+        onCancel={() => {
+          setDeleteTarget(null)
+          setDeleteError('')
+        }}
         onConfirm={handleDelete}
       />
     </>

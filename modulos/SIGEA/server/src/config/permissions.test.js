@@ -18,6 +18,13 @@ test('expedientes.update conserva los roles operativos', () => {
   }
 });
 
+test('expedientes.delete solo permite dirección', () => {
+  assert.deepEqual(
+    normalize(PERMISSIONS.expedientes.delete),
+    normalize(['DIRECTOR', 'JEFE_DIVISION_GENERAL']),
+  );
+});
+
 for (const [module, actions] of Object.entries(PERMISSIONS)) {
   for (const [action, roles] of Object.entries(actions)) {
     test(`${module}.${action} coincide entre backend y frontend`, () => {

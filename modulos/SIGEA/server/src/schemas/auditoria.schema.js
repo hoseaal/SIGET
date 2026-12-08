@@ -52,6 +52,15 @@ export const createAuditoriaSchema = auditoriaBaseSchema
 
 export const updateAuditoriaSchema = auditoriaBaseSchema.partial();
 
+export const deleteAuditoriaSchema = z.object({
+  password: z.string()
+    .min(1, 'La contraseña es obligatoria.')
+    .refine(
+      (password) => Buffer.byteLength(password, 'utf8') <= 72,
+      'La contraseña no puede superar 72 bytes.',
+    ),
+}).strict();
+
 export const addTeamMemberSchema = teamMemberSchema;
 
 const queryIdSchema = z.coerce.number()

@@ -36,7 +36,7 @@ Aplicar a cada endpoint los mismos pasos usados en autenticación:
 ### Módulos entregados
 
 - [x] Entes: `POST/GET/PUT/DELETE /api/entes` (409 con mensaje claro al eliminar un ente con auditorías).
-- [x] Auditorías: `POST/GET/PUT/DELETE /api/auditorias` (`GET` incluye `ente` y `tipo`).
+- [x] Auditorías: `POST/GET/PUT/DELETE /api/auditorias` (`GET` incluye `ente` y `tipo`; `DELETE` exige contraseña y elimina en cascada).
 - [x] Solicitudes: `POST/GET /api/solicitudes` y acciones responder/ratificar por detalle.
 - [x] Servicios por módulo: `ente.service.js`, `auditoria.service.js`, `solicitud.service.js` (controladores delgados).
 - [x] `src/services/businessDays.service.js`: `addBusinessDays` (salta sábados y domingos).
@@ -71,6 +71,8 @@ Prerrequisitos del cliente web SIGEA:
 - [x] Alta de expediente con `team[]` y notificación persistente por asignación.
 - [x] Creación de expedientes limitada a DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR; la edición
   conserva los permisos de los roles operativos asignados.
+- [x] Eliminación de expedientes reservada a DIRECTOR y JEFE_DIVISION_GENERAL, confirmada con la
+  contraseña del usuario y con borrado en cascada de solicitudes, cédulas, formatos y archivos.
 - [x] `GET /api/auditorias/mine` con filtros y filtrado por asignación en expedientes, solicitudes,
   cédulas y formatos; acceso global solo para DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR.
 - [x] Listado único de expedientes por rol; `/mis-auditorias` redirige a `/expedientes`.
@@ -78,8 +80,8 @@ Prerrequisitos del cliente web SIGEA:
 - [x] Cédulas con carga y descarga de PDF/Word/Excel (10 MB).
 - [x] Plantillas por tipo de auditoría y formatos diligenciados por expediente.
 - [x] `GET /api/users/options` para el selector de equipo.
-- [x] Pruebas backend 79/79; lint y build del cliente OK; smoke de integración con asignación,
-  notificación, descargas y limpieza de datos.
+- [x] Pruebas backend 81/81; lint y build del cliente OK; smoke de integración con asignación,
+  notificación, descargas, eliminación en cascada y limpieza de datos.
 
 ## Fases futuras
 - [ ] Fase 8 del frontend: QA manual por rol; ver `modulos/SIGEA/client/docs/plan_frontend.md`.

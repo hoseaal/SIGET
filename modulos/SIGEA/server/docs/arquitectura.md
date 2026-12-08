@@ -28,7 +28,7 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | GET | `/api/auditorias/mine?status=&entityId=&typeId=` | Requiere token; auditorías donde el usuario está asignado, con filtros opcionales |
 | GET | `/api/auditorias/:id` | Requiere token; acceso global o asignación |
 | PUT | `/api/auditorias/:id` | Token + rol con permiso de escritura y acceso a la auditoría |
-| DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL; elimina primero el equipo |
+| DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL; body `{ password }`; cascada total |
 | GET/POST/DELETE | `/api/auditorias/:id/team` | Lectura autenticada; escritura DIRECTOR, JEFE y SUPERVISOR |
 | GET/POST | `/api/auditoria-types` | Lectura autenticada; alta DIRECTOR y JEFE |
 | POST | `/api/solicitudes` | Token + rol con permiso de creación y acceso a la auditoría |
@@ -133,9 +133,10 @@ devuelve la violación de clave foránea (`P2003`).
 el enum `StatusAuditoria` y `team[]`. La lógica vive en `src/services/auditoria.service.js`:
 `POST` crea el expediente y su equipo en una transacción, creando notificaciones; `GET` incluye
 `ente`, `tipo` y la asignación del usuario; `PUT` permite cambiar `status`, `endDate` y el resto de
-campos, validando que `endDate` no sea anterior a `startDate`; `DELETE` elimina primero el equipo
-para no violar la clave foránea y conserva la protección cuando existen solicitudes, cédulas o
-formatos.
+campos, validando que `endDate` no sea anterior a `startDate`. `DELETE` exige la contraseña del
+usuario autenticado en el body y elimina en una transacción solicitudes, detalles, respuestas,
+ratificaciones, cédulas, formatos, notificaciones, equipo y la auditoría; después borra los
+archivos de cédulas y formatos. Una contraseña incorrecta responde 400 sin cerrar la sesión.
 
 ### Solicitudes
 

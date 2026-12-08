@@ -130,7 +130,10 @@ const api = {
   }),
   postForm: (path, formData) => request(path, { method: 'POST', body: formData }),
   putForm: (path, formData) => request(path, { method: 'PUT', body: formData }),
-  delete: (path) => request(path, { method: 'DELETE' }),
+  delete: (path, data) => request(path, {
+    method: 'DELETE',
+    body: data === undefined ? undefined : JSON.stringify(data),
+  }),
 }
 
 export default api

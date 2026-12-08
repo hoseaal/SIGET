@@ -74,7 +74,8 @@ export async function updateAuditoria(request, response) {
 export async function deleteAuditoria(request, response) {
   try {
     const id = parseId(request.params.id);
-    response.json(await auditoriaService.deleteAuditoria(id));
+    assertBody(request.body);
+    response.json(await auditoriaService.deleteAuditoria(id, request.body, request.authUser));
   } catch (error) {
     sendControllerError(error, response, 'eliminar auditoría');
   }

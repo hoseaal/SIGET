@@ -20,8 +20,8 @@ export function updateAuditoria (id, data) {
   return api.put(`/auditorias/${id}`, data)
 }
 
-export function deleteAuditoria (id) {
-  return api.delete(`/auditorias/${id}`)
+export function deleteAuditoria (id, password) {
+  return api.delete(`/auditorias/${id}`, { password })
 }
 
 export function listTeam (auditId) {

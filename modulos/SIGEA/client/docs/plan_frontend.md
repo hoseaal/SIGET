@@ -116,6 +116,9 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 | GET | `/api/auditorias?status=&entityId=&typeId=` | Autenticado; filtrado por asignación |
 | GET | `/api/auditorias/mine?status=&entityId=&typeId=` | Autenticado; solo auditorías asignadas, con los mismos filtros |
 | GET | `/api/auditorias/:id` | Autenticado; global o asignado |
+| POST | `/api/auditorias` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR; acepta `team[]` |
+| PUT | `/api/auditorias/:id` | Según matriz y acceso a la auditoría |
+| DELETE | `/api/auditorias/:id` | DIRECTOR y JEFE_DIVISION_GENERAL; body `{ password }`; cascada total |
 | GET | `/api/solicitudes?auditId=&status=` | Autenticado; filtrado por asignación |
 | GET/POST/PUT/DELETE | `/api/cedulas?auditId=` | Según matriz y asignación |
 | GET | `/api/cedulas/:id/file` | Descarga autenticada |
@@ -283,6 +286,8 @@ todas las notificaciones de SIGEA.
 - Alta: `auditNumber`, ente (select), tipo (select del catálogo), fechas, estado y equipo inicial
   (`team[]`) con selector de usuarios (`GET /api/users/options`). Solo DIRECTOR, JEFE_DIVISION_GENERAL
   y SUPERVISOR ven el alta; cada asignado recibe notificación.
+- Eliminación: solo DIRECTOR y JEFE_DIVISION_GENERAL. El modal solicita la contraseña del usuario y
+  advierte que se eliminarán en cascada solicitudes, cédulas, formatos, notificaciones y archivos.
 - Detalle `/expedientes/:id` con pestañas:
   - **Datos:** edición de estado, fechas y relaciones.
   - **Equipo:** usuarios asignados con rol de auditoría (COORDINADOR/AUDITOR/ASISTENTE/SUPERVISOR).
@@ -412,7 +417,7 @@ todas las notificaciones de SIGEA.
 - [x] Guards aplicados a rutas de escritura existentes.
 - [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
 - [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
-- [x] `npm test` del backend en verde (79/79), incluyendo schemas, matriz de permisos, equipo y estados de solicitud.
+- [x] `npm test` del backend en verde (81/81), incluyendo schemas, matriz de permisos, equipo y estados de solicitud.
 
 **Fase 1 — Scaffold** ✅
 
@@ -461,7 +466,7 @@ todas las notificaciones de SIGEA.
 3. Menú, rutas y botones coherentes con la matriz de roles; acceso directo no permitido → 403.
 4. Errores `{ error }` del backend visibles en toast sin romper el formulario.
 5. Flujo completo: ente → expediente → solicitud → respuesta → ratificación 1/2 → derivación.
-6. Eliminaciones con dependencias muestran el mensaje 409 correspondiente.
+6. Eliminar expediente exige contraseña y borra en cascada; otras eliminaciones con dependencias muestran el 409 correspondiente.
 7. Campana de notificaciones y cambio de contraseña propia disponibles para todos los roles.
 8. “Mi perfil” disponible para todos; el nombre solo es editable por DIRECTOR,
    JEFE_DIVISION_GENERAL y SUPERVISOR, y el backend rechaza al resto con 403.
@@ -482,6 +487,9 @@ todas las notificaciones de SIGEA.
 | Eliminar ente con expedientes | DIRECTOR | 409 con mensaje claro |
 | Crear expediente | DIRECTOR | Permitido |
 | Crear expediente | ABOGADO | Botón oculto / 403 |
+| Eliminar expediente | DIRECTOR, JEFE_DIVISION_GENERAL | Botón visible; modal exige contraseña y borra hijos/archivos |
+| Eliminar expediente sin contraseña o con contraseña incorrecta | DIRECTOR, JEFE_DIVISION_GENERAL | 400; el expediente permanece intacto |
+| Eliminar expediente | SUPERVISOR, AUDITOR | Botón oculto / 403 |
 | Cambiar estado de expediente | AUDITOR | Permitido |
 | Responder solicitud | ASISTENTE | Permitido |
 | Ratificar solicitud | AUXILIAR | Botón oculto / 403 |
@@ -507,6 +515,7 @@ todas las notificaciones de SIGEA.
 |---|---|
 | Token sin refresh (8 h) | Manejo de 401 y aviso de re-login |
 | `auditNumber` duplicado | Mensaje 409 y formulario conservado |
+| Borrado accidental de expediente con datos | Confirmación con contraseña y advertencia de cascada irreversible |
 | `/api` ocupado en Nginx | Namespace `/api/sigea` |
 | Fechas en UTC | Formatear en `utils/format.js` a hora local |
 | Listas grandes sin paginación server | Paginación local en `DataTable` |
@@ -546,10 +555,10 @@ npm run startsigea     # cliente SIGEA
 
 ## 15. Estado de implementación y brechas
 
-### 15.1 Verificado (2026-12-06)
+### 15.1 Verificado (2026-12-08)
 
-- Backend: `npm test` 79/79 (schemas, matriz de permisos, equipo y agregación de estados).
-- Cliente: `npm run lint` sin errores y `npm run build` correcto (393 módulos).
+- Backend: `npm test` 81/81 (schemas, matriz de permisos, equipo y agregación de estados).
+- Cliente: `npm run lint` sin errores y `npm run build` correcto (394 módulos).
 - Alineación visual con RRHH completada: `AuthWrapper`, `page-auth.css`, `Sidebar`, `Navbar`,
   `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
 - Sidebar con secciones y `Sistema → Configuración`; “Mi perfil” con edición de nombre por rol y
