@@ -23,7 +23,7 @@ La API expone autenticación y los módulos del MVP de auditorías:
 | GET | `/api/entes` | Requiere token |
 | PUT | `/api/entes/:id` | Token + rol con permiso de escritura |
 | DELETE | `/api/entes/:id` | DIRECTOR y JEFE_DIVISION_GENERAL |
-| POST | `/api/auditorias` | Token + rol con permiso de escritura; acepta `team[]` |
+| POST | `/api/auditorias` | Solo DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR; acepta `team[]` |
 | GET | `/api/auditorias?status=&entityId=&typeId=` | Requiere token; los roles operativos solo ven auditorías asignadas |
 | GET | `/api/auditorias/mine?status=&entityId=&typeId=` | Requiere token; auditorías donde el usuario está asignado, con filtros opcionales |
 | GET | `/api/auditorias/:id` | Requiere token; acceso global o asignación |
@@ -62,7 +62,7 @@ contraseñas y JWT está en `src/services/auth.service.js`. El middleware de ses
 |---|---|---|---|---|---|---|---|---|
 | Usuarios | CRUD | V·C·E | V | — | — | — | — | — |
 | Entes | CRUD | CRUD | V·C·E | V | V·C·E | V | V | V |
-| Auditorías | CRUD | CRUD | V·C·E | V·C·E | V·C·E | V·E | V | V |
+| Auditorías | CRUD | CRUD | V·C·E | V·E | V·E | V·E | V | V |
 | Solicitudes | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R | V·R | V·R | V |
 | Cédulas | V·C·E·X | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·C·E | V·C·E |
 | Formatos | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X | V·C·X |
@@ -72,7 +72,9 @@ contraseñas y JWT está en `src/services/auth.service.js`. El middleware de ses
 (V=ver, C=crear, E=editar, X=eliminar, R=responder, T=ratificar, L=marcar leída)
 
 La matriz vive en `src/config/permissions.js` y las rutas usan `authorize(...PERMISSIONS.modulo.accion)`.
-Una prueba en `src/config/permissions.test.js` compara esa matriz con la del cliente
+La creación de expedientes está limitada a DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR; la edición
+usa `expedientes.update` y conserva el acceso de los roles operativos asignados. Una prueba en
+`src/config/permissions.test.js` compara esa matriz con la del cliente
 (`client/src/utils/permissions.js`) para detectar desalineaciones. Además de la matriz, las rutas de
 expedientes, solicitudes, cédulas y formatos aplican `src/utils/auditAccess.js`: `DIRECTOR`,
 `JEFE_DIVISION_GENERAL` y `SUPERVISOR` tienen acceso global; el resto solo a auditorías donde

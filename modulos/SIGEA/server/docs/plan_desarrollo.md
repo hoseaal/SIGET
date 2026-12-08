@@ -68,8 +68,9 @@ Prerrequisitos del cliente web SIGEA:
 ## Fase 6: Asignaciones, notificaciones y formatos (Completada)
 - [x] Migración `20261205000000_asignaciones_notificaciones_formatos` para archivos, equipo único,
   notificaciones, plantillas y formatos.
-- [x] Alta de expediente con `team[]`, autoasignación del creador operativo como `COORDINADOR` y
-  notificación persistente por asignación.
+- [x] Alta de expediente con `team[]` y notificación persistente por asignación.
+- [x] Creación de expedientes limitada a DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR; la edición
+  conserva los permisos de los roles operativos asignados.
 - [x] `GET /api/auditorias/mine` con filtros y filtrado por asignación en expedientes, solicitudes,
   cédulas y formatos; acceso global solo para DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR.
 - [x] Listado único de expedientes por rol; `/mis-auditorias` redirige a `/expedientes`.
@@ -77,7 +78,7 @@ Prerrequisitos del cliente web SIGEA:
 - [x] Cédulas con carga y descarga de PDF/Word/Excel (10 MB).
 - [x] Plantillas por tipo de auditoría y formatos diligenciados por expediente.
 - [x] `GET /api/users/options` para el selector de equipo.
-- [x] Pruebas backend 77/77; lint y build del cliente OK; smoke de integración con asignación,
+- [x] Pruebas backend 79/79; lint y build del cliente OK; smoke de integración con asignación,
   notificación, descargas y limpieza de datos.
 
 ## Fases futuras

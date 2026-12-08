@@ -15,17 +15,18 @@ import { authenticate, authorize } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-const canWrite = authorize(...PERMISSIONS.expedientes.create);
+const canCreate = authorize(...PERMISSIONS.expedientes.create);
+const canUpdate = authorize(...PERMISSIONS.expedientes.update);
 const canDelete = authorize(...PERMISSIONS.expedientes.delete);
 const canManageTeam = authorize(...PERMISSIONS.expedientes.team);
 
 router.use(authenticate);
 
-router.post('/', canWrite, createAuditoria);
+router.post('/', canCreate, createAuditoria);
 router.get('/', listAuditorias);
 router.get('/mine', listMyAuditorias);
 router.get('/:id', getAuditoria);
-router.put('/:id', canWrite, updateAuditoria);
+router.put('/:id', canUpdate, updateAuditoria);
 router.delete('/:id', canDelete, deleteAuditoria);
 
 router.get('/:id/team', listTeam);

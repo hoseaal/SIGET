@@ -49,9 +49,6 @@ export const PERMISSIONS = {
       UserRol.DIRECTOR,
       UserRol.JEFE_DIVISION_GENERAL,
       UserRol.SUPERVISOR,
-      UserRol.ABOGADO,
-      UserRol.ANALISTA_ADMINISTRATIVO,
-      UserRol.AUDITOR,
     ],
     update: [
       UserRol.DIRECTOR,

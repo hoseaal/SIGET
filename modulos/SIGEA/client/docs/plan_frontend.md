@@ -130,8 +130,8 @@ Nginx ya reserva `/api` para Bienes Muebles, por lo que el cliente usa `/api/sig
 | GET | `/api/auditorias/:id/team` | Autenticado |
 | POST/DELETE | `/api/auditorias/:id/team` | DIRECTOR, JEFE_DIVISION_GENERAL, SUPERVISOR |
 
-`POST /api/auditorias` acepta `team: [{ idUser, rol }]`; el creador operativo se agrega como
-`COORDINADOR` si no viene en el arreglo. Cada asignación genera una notificación persistente.
+`POST /api/auditorias` acepta `team: [{ idUser, rol }]` y solo está disponible para DIRECTOR,
+JEFE_DIVISION_GENERAL y SUPERVISOR. Cada asignación genera una notificación persistente.
 
 ## 5. Matriz de roles
 
@@ -141,7 +141,7 @@ V = ver, C = crear, E = editar, X = eliminar, R = responder, T = ratificar, L = 
 |---|---|---|---|---|---|---|---|---|
 | Usuarios | V·C·E·X | V·C·E | V | — | — | — | — | — |
 | Entes | V·C·E·X | V·C·E·X | V·C·E | V | V·C·E | V | V | V |
-| Expedientes | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·E | V | V |
+| Expedientes | V·C·E·X | V·C·E·X | V·C·E | V·E | V·E | V·E | V | V |
 | Solicitudes | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R·T | V·C·R | V·R | V·R | V |
 | Cédulas | V·C·E·X | V·C·E·X | V·C·E·X | V·C·E | V·C·E | V·C·E | V·C·E | V·C·E |
 | Plantillas | V·C·X | V·C·X | V·C·X | V | V | V | V | V |
@@ -281,8 +281,8 @@ todas las notificaciones de SIGEA.
   `/expedientes` es única: los roles globales ven todas y los operativos solo las asignadas
   mediante `/api/auditorias/mine`. `/mis-auditorias` redirige a `/expedientes`.
 - Alta: `auditNumber`, ente (select), tipo (select del catálogo), fechas, estado y equipo inicial
-  (`team[]`) con selector de usuarios (`GET /api/users/options`). El creador operativo se agrega como
-  COORDINADOR y cada asignado recibe notificación.
+  (`team[]`) con selector de usuarios (`GET /api/users/options`). Solo DIRECTOR, JEFE_DIVISION_GENERAL
+  y SUPERVISOR ven el alta; cada asignado recibe notificación.
 - Detalle `/expedientes/:id` con pestañas:
   - **Datos:** edición de estado, fechas y relaciones.
   - **Equipo:** usuarios asignados con rol de auditoría (COORDINADOR/AUDITOR/ASISTENTE/SUPERVISOR).
@@ -356,9 +356,10 @@ todas las notificaciones de SIGEA.
 
 ### 8.2 Crear expediente
 
-1. Cargar entes (`GET /api/entes`) y tipos (`GET /api/auditoria-types`).
-2. Enviar `POST /api/auditorias`.
-3. Ante 409 por número duplicado, mostrar el mensaje y conservar el formulario.
+1. Solo DIRECTOR, JEFE_DIVISION_GENERAL y SUPERVISOR ven el botón y pueden enviar `POST /api/auditorias`; el resto recibe `403`.
+2. Cargar entes (`GET /api/entes`) y tipos (`GET /api/auditoria-types`).
+3. Enviar `POST /api/auditorias`.
+4. Ante 409 por número duplicado, mostrar el mensaje y conservar el formulario.
 
 ### 8.3 Responder y ratificar
 
@@ -411,7 +412,7 @@ todas las notificaciones de SIGEA.
 - [x] Guards aplicados a rutas de escritura existentes.
 - [x] Smoke de integración actualizado (login DIRECTOR + casos 403); 62 verificaciones.
 - [x] `docs/arquitectura.md`, `docs/plan_desarrollo.md`, `docs/agent.md` y README raíz.
-- [x] `npm test` del backend en verde (77/77), incluyendo schemas, matriz de permisos, equipo y estados de solicitud.
+- [x] `npm test` del backend en verde (79/79), incluyendo schemas, matriz de permisos, equipo y estados de solicitud.
 
 **Fase 1 — Scaffold** ✅
 
@@ -479,7 +480,8 @@ todas las notificaciones de SIGEA.
 | Intentar gestionar usuarios | ANALISTA | No ve el menú; URL directa → 403 |
 | Crear ente | ANALISTA | Permitido |
 | Eliminar ente con expedientes | DIRECTOR | 409 con mensaje claro |
-| Crear expediente | ABOGADO | Permitido |
+| Crear expediente | DIRECTOR | Permitido |
+| Crear expediente | ABOGADO | Botón oculto / 403 |
 | Cambiar estado de expediente | AUDITOR | Permitido |
 | Responder solicitud | ASISTENTE | Permitido |
 | Ratificar solicitud | AUXILIAR | Botón oculto / 403 |
@@ -546,7 +548,7 @@ npm run startsigea     # cliente SIGEA
 
 ### 15.1 Verificado (2026-12-06)
 
-- Backend: `npm test` 77/77 (schemas, matriz de permisos, equipo y agregación de estados).
+- Backend: `npm test` 79/79 (schemas, matriz de permisos, equipo y agregación de estados).
 - Cliente: `npm run lint` sin errores y `npm run build` correcto (393 módulos).
 - Alineación visual con RRHH completada: `AuthWrapper`, `page-auth.css`, `Sidebar`, `Navbar`,
   `Footer`, avatar, campana de notificaciones y modal de cambio de contraseña.
