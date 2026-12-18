@@ -15,7 +15,8 @@ const router = Router()
 // Obtener todos los usuarios
 router.get('/', obtenerUsuarios)
 
-// Registrar nuevo usuario vinculado a empleado
+// Registrar nuevo usuario (independiente de nómina/funcionarios; empleado_id opcional)
+router.post('/registrar', registrarConEmpleado)
 router.post('/registrar-con-empleado', registrarConEmpleado)
 
 // Obtener un solo usuario por ID
